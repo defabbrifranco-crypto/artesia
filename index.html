@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARTESIA, enciclopedia personale dell'arte e diario dei musei</title>
+<meta name="description" content="Un programma libero per catalogare opere e artisti e tenere il diario delle visite ai musei, sul proprio computer.">
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:Bodoni;src:url(font/bodoni.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:Bodoni;font-style:italic;src:url(font/bodoni-corsivo.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:Source;src:url(font/source.woff2) format("woff2");font-weight:200 900;font-display:swap}
+:root{--carta:#f2f2f0;--foglio:#fff;--inchiostro:#1d2025;--parete:#40505c;--oro:#a98428;--blu:#24408e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--carta);color:var(--inchiostro);font:1.125rem/1.6 Source,system-ui,sans-serif}
+h1,h2,h3{font-family:Bodoni,Georgia,serif;font-weight:500;line-height:1.15;margin:0 0 .6em}
+h1{font-size:clamp(3rem,11vw,6.5rem);letter-spacing:.12em;margin-bottom:.15em}
+h2{font-size:2rem}h3{font-size:1.35rem;margin-bottom:.2em}
+p{margin:0 0 1em}a{color:var(--blu)}
+a:focus-visible{outline:3px solid var(--oro);outline-offset:3px}
+.colonna{max-width:64rem;margin:0 auto;padding-inline:1.25rem}
+header{padding-block:3.5rem 2.5rem}
+header p{font-size:1.35rem;max-width:34rem}
+.bottone{display:inline-block;background:var(--blu);color:#fff;text-decoration:none;font-weight:600;padding:.8rem 1.4rem;margin:0 1rem .5rem 0;border-radius:3px}
+.parete{background:var(--parete);color:#fff;padding:3.5rem 0}
+figure{margin:0}
+.quadro img{display:block;width:100%;height:auto;border:5px solid var(--oro);padding:5px;background:#fff;box-shadow:0 30px 45px -25px #000}
+figcaption{background:var(--foglio);color:var(--inchiostro);width:max-content;max-width:100%;margin:1.5rem auto 0;padding:.6rem 1rem;font-size:1rem}
+section{padding-block:3.5rem}
+.voci{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:2rem 3rem}
+.voci p{margin:0}
+.telefono img{display:block;width:100%;height:auto}
+ol{padding-left:1.25rem;max-width:40rem}li{margin-bottom:.5rem}
+footer{border-top:1px solid #ccc;padding-block:2rem 3rem;font-size:1rem}
+</style>
+</head>
+<body>
+<header class="colonna">
+  <h1>ARTESIA</h1>
+  <p>La tua enciclopedia dell'arte e il diario delle visite ai musei. Sta sul tuo computer, e i dati restano tuoi.</p>
+  <a class="bottone" href="https://github.com/defabbrifranco-crypto/artesia/archive/refs/heads/artesia-completa.zip">Scarica ARTESIA</a>
+  <a href="https://github.com/defabbrifranco-crypto/artesia/tree/artesia-completa">Guarda il codice</a>
+</header>
+<main>
+<div class="parete">
+  <figure class="colonna quadro">
+    <img src="img/scheda.webp" width="1280" height="800" alt="La scheda di un'opera: il quadro in cornice accanto al cartellino con autore, titolo, datazione e voto">
+    <figcaption>La scheda di un'opera, con dati e immagine di esempio</figcaption>
+  </figure>
+</div>
+<section class="colonna">
+  <h2>Cosa ci puoi fare</h2>
+  <div class="voci">
+    <div><h3>Schede collegate</h3><p>Opere, artisti, musei, luoghi, movimenti e tecniche, legati tra loro.</p></div>
+    <div><h3>Diario dei musei</h3><p>Le visite con la data, le opere viste, le foto e gli appunti.</p></div>
+    <div><h3>Fonti dichiarate</h3><p>Ogni informazione può dire da dove viene e se è documentata, attribuita, un'ipotesi o un'interpretazione.</p></div>
+    <div><h3>Collezioni e ricerca</h3><p>Raccolte personali, voti, preferite e ricerca tra tutte le voci.</p></div>
+    <div><h3>Anche dal telefono</h3><p>Sulla rete di casa, con il computer acceso e una password.</p></div>
+    <div><h3>Copie di sicurezza</h3><p>Backup completo con le foto ed esportazione dei dati.</p></div>
+  </div>
+</section>
+<div class="parete">
+  <figure class="colonna quadro">
+    <img src="img/home.webp" width="1280" height="800" loading="lazy" alt="La pagina iniziale: le ultime opere appese come in una galleria">
+    <figcaption>Le ultime opere, nella pagina iniziale</figcaption>
+  </figure>
+</div>
+<section class="colonna telefono">
+  <h2>In tasca</h2>
+  <img src="img/telefono.webp" loading="lazy" alt="Tre schermate dal telefono: una scheda, la pagina Esplora e il diario in tema scuro">
+</section>
+<section class="colonna">
+  <h2>Come si avvia su Windows</h2>
+  <ol>
+    <li>Serve Python 3.12 o più recente, da <a href="https://www.python.org/downloads/">python.org</a>.</li>
+    <li>Scarica ARTESIA ed estrai tutto lo ZIP.</li>
+    <li>Fai doppio clic su «Avvia ARTESIA». La prima volta scarica i componenti, quindi serve internet.</li>
+  </ol>
+  <p>ARTESIA non riconosce le opere da una foto: è una funzione prevista per il futuro.</p>
+</section>
+</main>
+<footer class="colonna">ARTESIA è software libero con licenza MIT.</footer>
+</body>
+</html>
