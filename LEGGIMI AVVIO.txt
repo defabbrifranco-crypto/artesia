@@ -1,0 +1,26 @@
+﻿ARTESIA: come si avvia
+
+1. Doppio clic su «Avvia ARTESIA».
+   La prima volta serve internet: vengono scaricati i componenti, poi non più.
+2. Si apre il browser con ARTESIA. Lascia aperta la finestra nera finché la usi.
+3. Per spegnerla, chiudi la finestra nera.
+
+Se Windows mostra un avviso sul file scaricato, scegli «Esegui»
+(oppure «Ulteriori informazioni» e poi «Esegui comunque»).
+
+
+Dal telefono (stessa rete Wi-Fi del PC)
+
+1. Chiudi ARTESIA, se è aperta.
+2. Doppio clic su «Avvia ARTESIA per il telefono».
+3. La prima volta scegli una password di almeno 8 caratteri.
+   Da quel momento viene chiesta anche sul PC.
+4. Se Windows chiede di consentire l'accesso, scegli «Consenti» per le reti private.
+5. Sul telefono apri l'indirizzo scritto nella finestra nera.
+
+Il collegamento di casa non è cifrato: non usarlo su reti pubbliche.
+
+
+I tuoi dati
+
+Stanno nella cartella «data». Per una copia di sicurezza: Impostazioni, poi Backup.

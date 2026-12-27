@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "artesia"
+description = "ARTESIA — enciclopedia personale dell'arte, riconoscimento delle opere e diario museale"
+requires-python = ">=3.12"
+dynamic = ["version"]
+dependencies = [
+    "fastapi==0.168.5",
+    "uvicorn==0.58.0",
+    "pydantic==2.14.4",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
+    "pillow==13.0.0",
+    "python-multipart==0.0.37",
+    "httpx==0.29.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.setuptools.dynamic]
+version = { attr = "artesia.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["artesia*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error::DeprecationWarning:artesia.*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+# le revisioni sono generate da Alembic: non si riformattano a mano
+extend-exclude = ["artesia/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
