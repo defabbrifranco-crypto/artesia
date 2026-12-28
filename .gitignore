@@ -6,3 +6,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 config.toml
+
+# app del telefono e APK
+mobile/dist/
+android/build/
+*.apk
+*.jks
+*.keystore

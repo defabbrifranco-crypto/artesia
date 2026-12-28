@@ -1,6 +1,6 @@
 // Service worker: a server acceso si leggono sempre i dati veri; a server spento
 // si mostra l'ultima copia di ciò che è già stato aperto su questo dispositivo.
-const CACHE = "artesia-012ee8d9f813";
+const CACHE = "artesia-28541ba2601c";
 const FILES = [
   "/",
   "/manifest.webmanifest",
@@ -11,7 +11,7 @@ const FILES = [
   "/assets/bodoni-moda-latin-ext-opsz-normal-aOrh2VEI.woff2",
   "/assets/bodoni-moda-latin-opsz-italic-B-zQbziw.woff2",
   "/assets/bodoni-moda-latin-opsz-normal-8dzZ0hQz.woff2",
-  "/assets/index-AlH16aBo.js",
+  "/assets/index-CYoJfte-.js",
   "/assets/index-CyS2bRmA.css",
   "/assets/source-sans-3-extra-wght-italic-Cs_iZFgM.woff2",
   "/assets/source-sans-3-extra-wght-normal-lHLfbHo8.woff2",

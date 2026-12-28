@@ -21,6 +21,21 @@ Dal telefono (stessa rete Wi-Fi del PC)
 Il collegamento di casa non è cifrato: non usarlo su reti pubbliche.
 
 
+Al museo senza PC: l'app per Android
+
+1. Sul telefono apri https://defabbrifranco-crypto.github.io/artesia/
+   e tocca «Scarica l'app per Android».
+2. Apri il file scaricato. Android chiede il permesso di installare app
+   da quella fonte: concedilo e tocca «Installa».
+3. Per portare le visite sul PC: nell'app, Altro > Condividi l'archivio
+   (per esempio su Dropbox). Sul PC: Impostazioni >
+   Importa dal telefono o da un'esportazione.
+4. Per avere sul telefono quello che è già sul PC: Impostazioni >
+   Archivio per il telefono, poi nell'app Altro > Scegli il file.
+
+Se disinstalli l'app perdi quello che non hai ancora portato sul PC.
+
+
 I tuoi dati
 
 Stanno nella cartella «data». Per una copia di sicurezza: Impostazioni, poi Backup.

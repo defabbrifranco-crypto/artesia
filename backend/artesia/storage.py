@@ -94,6 +94,9 @@ def save_photo(
     credit: str | None = None,
     license: str | None = None,
     is_primary: bool = False,
+    uid: str | None = None,
+    taken_at: datetime | None = None,
+    commit: bool = True,
 ) -> Photo:
     """Salva un'immagine: originale intatto e varianti senza metadati.
 
@@ -111,7 +114,7 @@ def save_photo(
         raise ApiError(400, "empty_file", "Il file caricato è vuoto.")
 
     digest = hashlib.sha256(data).hexdigest()
-    taken_at = None
+    exif_taken_at = None
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -124,7 +127,7 @@ def save_photo(
                         "Formato non supportato. Sono accettati JPEG, PNG, WebP, TIFF, BMP e GIF.",
                     )
                 img.load()
-                taken_at = _exif_datetime(img)
+                exif_taken_at = _exif_datetime(img)
                 transposed = ImageOps.exif_transpose(img)
                 width, height = transposed.size
                 rgb = _to_rgb(transposed)
@@ -159,8 +162,10 @@ def save_photo(
         credit=credit,
         license=license,
         is_primary=bool(is_primary and entity_id is not None),
-        taken_at=taken_at,
+        taken_at=exif_taken_at or taken_at,
     )
+    if uid:
+        photo.uid = uid
     session.add(photo)
     session.flush()
 
@@ -171,11 +176,13 @@ def save_photo(
         for variant, max_side in VARIANTS.items():
             _write_variant(rgb, directory / f"{variant}.jpg", max_side)
     except OSError as exc:
-        session.rollback()
+        if commit:
+            session.rollback()
         shutil.rmtree(directory, ignore_errors=True)
         raise ApiError(
             500, "storage_error", "Impossibile salvare l'immagine su disco."
         ) from exc
 
-    session.commit()
+    if commit:
+        session.commit()
     return photo

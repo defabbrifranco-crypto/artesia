@@ -28,7 +28,7 @@ PUBLIC_PATHS = {"/api/health", "/api/auth/state", "/api/auth/login", "/api/auth/
 # rotte che accettano corpi più grandi del limite previsto per le immagini
 LARGE_BODY_LIMITS = {
     "/api/system/restore": data.MAX_BACKUP_BYTES,
-    "/api/system/import": data.MAX_IMPORT_BYTES,
+    "/api/system/import": data.MAX_BACKUP_BYTES,
 }
 BODY_SLACK = 1024 * 1024  # margine per l'overhead dei moduli multipart
 
