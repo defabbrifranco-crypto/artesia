@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ARTESIA, enciclopedia personale dell'arte e diario dei musei</title>
-<meta name="description" content="Un programma libero per catalogare opere e artisti e tenere il diario delle visite ai musei, sul proprio computer.">
+<meta name="description" content="Un programma libero per catalogare opere e artisti e tenere il diario delle visite ai musei, sul computer e con l'app per Android.">
 <link rel="icon" href="icon.svg">
 <style>
 @font-face{font-family:Bodoni;src:url(font/bodoni.woff2) format("woff2");font-weight:400 900;font-display:swap}
@@ -21,7 +21,9 @@ a:focus-visible{outline:3px solid var(--oro);outline-offset:3px}
 .colonna{max-width:64rem;margin:0 auto;padding-inline:1.25rem}
 header{padding-block:3.5rem 2.5rem}
 header p{font-size:1.35rem;max-width:34rem}
-.bottone{display:inline-block;background:var(--blu);color:#fff;text-decoration:none;font-weight:600;padding:.8rem 1.4rem;margin:0 1rem .5rem 0;border-radius:3px}
+.bottone{display:inline-block;background:var(--blu);color:#fff;text-decoration:none;font-weight:600;padding:.8rem 1.4rem;margin:0 1rem .5rem 0;border-radius:3px;border:2px solid var(--blu)}
+.bottone.secondo{background:transparent;color:var(--blu)}
+header a:not(.bottone){white-space:nowrap}
 .parete{background:var(--parete);color:#fff;padding:3.5rem 0}
 figure{margin:0}
 .quadro img{display:block;width:100%;height:auto;border:5px solid var(--oro);padding:5px;background:#fff;box-shadow:0 30px 45px -25px #000}
@@ -38,7 +40,8 @@ footer{border-top:1px solid #ccc;padding-block:2rem 3rem;font-size:1rem}
 <header class="colonna">
   <h1>ARTESIA</h1>
   <p>La tua enciclopedia dell'arte e il diario delle visite ai musei. Sta sul tuo computer, e i dati restano tuoi.</p>
-  <a class="bottone" href="https://github.com/defabbrifranco-crypto/artesia/archive/refs/heads/artesia-completa.zip">Scarica ARTESIA</a>
+  <a class="bottone" href="ARTESIA.apk" download>Scarica l'app per Android</a>
+  <a class="bottone secondo" href="https://github.com/defabbrifranco-crypto/artesia/archive/refs/heads/artesia-completa.zip">Scarica per il computer</a>
   <a href="https://github.com/defabbrifranco-crypto/artesia/tree/artesia-completa">Guarda il codice</a>
 </header>
 <main>
@@ -55,7 +58,7 @@ footer{border-top:1px solid #ccc;padding-block:2rem 3rem;font-size:1rem}
     <div><h3>Diario dei musei</h3><p>Le visite con la data, le opere viste, le foto e gli appunti.</p></div>
     <div><h3>Fonti dichiarate</h3><p>Ogni informazione può dire da dove viene e se è documentata, attribuita, un'ipotesi o un'interpretazione.</p></div>
     <div><h3>Collezioni e ricerca</h3><p>Raccolte personali, voti, preferite e ricerca tra tutte le voci.</p></div>
-    <div><h3>Anche dal telefono</h3><p>Sulla rete di casa, con il computer acceso e una password.</p></div>
+    <div><h3>Al museo con il telefono</h3><p>L'app per Android funziona senza computer e senza rete.</p></div>
     <div><h3>Copie di sicurezza</h3><p>Backup completo con le foto ed esportazione dei dati.</p></div>
   </div>
 </section>
@@ -66,14 +69,25 @@ footer{border-top:1px solid #ccc;padding-block:2rem 3rem;font-size:1rem}
   </figure>
 </div>
 <section class="colonna telefono">
-  <h2>In tasca</h2>
-  <img src="img/telefono.webp" loading="lazy" alt="Tre schermate dal telefono: una scheda, la pagina Esplora e il diario in tema scuro">
+  <h2>L'app per il museo</h2>
+  <p>Segni la visita, fotografi le opere, scrivi due appunti, dai un voto. Tutto resta nel telefono, e quando torni lo porti sul computer.</p>
+  <img src="img/app.webp" width="1400" height="916" loading="lazy" alt="Tre schermate dell'app: le opere di una visita, il modulo per aggiungere un'opera fotografata e la scheda di un'opera">
 </section>
 <section class="colonna">
-  <h2>Come si avvia su Windows</h2>
+  <h2>Come si installa su Android</h2>
+  <ol>
+    <li>Apri questa pagina sul telefono e tocca «Scarica l'app per Android». Serve Android 7 o più recente.</li>
+    <li>Apri il file scaricato. Android chiede il permesso di installare app da quella fonte: concedilo e tocca «Installa».</li>
+    <li>Play Protect può avvisare che l'app è sconosciuta, perché non viene dal Play Store: puoi scegliere di installarla comunque.</li>
+    <li>Per portare le visite sul computer: nell'app, «Altro», poi «Condividi l'archivio». Sul computer: «Impostazioni», poi «Importa dal telefono o da un'esportazione».</li>
+  </ol>
+  <p>Se disinstalli l'app perdi quello che non hai ancora portato sul computer.</p>
+</section>
+<section class="colonna">
+  <h2>Come si avvia il programma su Windows</h2>
   <ol>
     <li>Serve Python 3.12 o più recente, da <a href="https://www.python.org/downloads/">python.org</a>.</li>
-    <li>Scarica ARTESIA ed estrai tutto lo ZIP.</li>
+    <li>Scarica ARTESIA per il computer ed estrai tutto lo ZIP.</li>
     <li>Fai doppio clic su «Avvia ARTESIA». La prima volta scarica i componenti, quindi serve internet.</li>
   </ol>
   <p>ARTESIA non riconosce le opere da una foto: è una funzione prevista per il futuro.</p>
