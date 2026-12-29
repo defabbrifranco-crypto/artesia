@@ -1,4 +1,4 @@
-package app.artesia.diario;
+package app.artesia.diario.b;
 
 import android.app.Activity;
 import android.app.PendingIntent;
