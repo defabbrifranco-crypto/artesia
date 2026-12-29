@@ -1,4 +1,4 @@
-package app.artesia.diario;
+package app.artesia.diario.b;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -17,7 +17,7 @@ import java.util.List;
  * che si sta scattando e l'archivio per il PC. Ogni accesso va concesso di volta in volta.
  */
 public class Files extends ContentProvider {
-    static final String AUTHORITY = "app.artesia.diario.files";
+    static final String AUTHORITY = "app.artesia.diario.b.files";
     static final String PHOTOS = "foto";
     static final String ARCHIVES = "condivisi";
     /** copie dei file scelti nel telefono, con un prefisso "numero_" davanti al nome */
