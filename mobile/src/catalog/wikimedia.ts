@@ -99,8 +99,16 @@ const api = async (base: string, params: Record<string, string>, signal?: AbortS
 type Row = Record<string, { value: string } | undefined>;
 
 async function sparql(query: string, signal?: AbortSignal): Promise<Row[]> {
-  const body = new URLSearchParams({ query, format: "json" });
-  const response = await request(SPARQL, { method: "POST", body }, signal);
+  const body = new URLSearchParams({ query });
+  const response = await request(
+    SPARQL,
+    {
+      method: "POST",
+      headers: { Accept: "application/sparql-results+json" },
+      body,
+    },
+    signal,
+  );
   return (await response.json()).results.bindings;
 }
 
