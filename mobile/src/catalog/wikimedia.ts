@@ -29,7 +29,7 @@ export interface ImageInfo {
 }
 
 const WIKIDATA = "https://www.wikidata.org/w/api.php";
-const SPARQL = "https://query.wikidata.org/sparql";
+const SPARQL = "https://query-next.wikidata.org/sparql";
 const COMMONS = "https://commons.wikimedia.org/w/api.php";
 
 /** Oltre questo numero si tengono le opere più note: sono quelle che si fotografano. */
