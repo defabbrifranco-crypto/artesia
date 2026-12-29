@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Costruisce e firma l'APK senza Gradle, con gli strumenti Android dei pacchetti Ubuntu:
+# Costruisce e firma ARTESIA B senza Gradle, con gli strumenti Android dei pacchetti Ubuntu:
 #   apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 default-jdk
 #
-#   KEYSTORE=/percorso/artesia.jks KEYSTORE_PASS=... ./build.sh
+#   KEYSTORE=/percorso/artesia-b.jks KEYSTORE_PASS=... ./build.sh
 #
-# Il file delle chiavi sta FUORI dal repository: gli aggiornamenti dell'app vanno
-# firmati sempre con la stessa chiave, altrimenti Android rifiuta di installarli.
+# La chiave di firma resta FUORI dal repository e va conservata per gli aggiornamenti.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,7 +30,7 @@ aapt package -f -M AndroidManifest.xml -S res -A "$work/assets" -0 arsc -I "$AND
 (cd "$work" && aapt add unsigned.apk classes.dex >/dev/null)
 zipalign -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
 apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASS --key-pass env:KEYSTORE_PASS \
-  --out build/ARTESIA.apk "$work/aligned.apk"
-apksigner verify build/ARTESIA.apk
+  --out build/ARTESIA-B.apk "$work/aligned.apk"
+apksigner verify build/ARTESIA-B.apk
 rm -rf "$work"
-echo "APK pronto: $(pwd)/build/ARTESIA.apk"
+echo "APK pronto: $(pwd)/build/ARTESIA-B.apk"
