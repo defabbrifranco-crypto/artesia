@@ -1,6 +1,8 @@
 import { Camera, Images, Pencil, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import type { Work } from "../catalog/db";
+import { catalogOf, forgetCard, sourceText, useCatalogs } from "../catalog/store";
 import { ASSERTION_STATUS, KIND_LABELS, LONG_FIELDS, REF_FIELDS, SHORT_FIELDS } from "../labels";
 import { cardName, formatDate, text, type Card, type Photo } from "../model";
 import {
@@ -8,6 +10,7 @@ import {
   addPhoto,
   blockedRemoval,
   coversByCard,
+  documentCard,
   editCard,
   photosOf,
   removeCard,
@@ -36,6 +39,7 @@ import {
 } from "../ui";
 import { VisitList } from "./Home";
 import { Missing } from "./Missing";
+import { LensButton, Recognize } from "./Recognition";
 
 export function CardPage() {
   const { uid = "" } = useParams();
@@ -45,6 +49,7 @@ export function CardPage() {
   const [viewing, setViewing] = useState("");
   const [editing, setEditing] = useState(false);
   const closeViewer = useCallback(() => setViewing(""), []);
+  const catalogs = useCatalogs();
   const card = state.cards.get(uid);
   if (!card) return <Missing what="Questa scheda non c'è più." />;
 
@@ -75,6 +80,14 @@ export function CardPage() {
     return target ? [{ key, label, target }] : [];
   });
   const blocked = blockedRemoval(card);
+  // un'opera salvata senza titolo si può riconoscere anche dopo
+  const catalog = artwork && card.untitled && card.origin === "phone" ? catalogOf(catalogs, text(values.museum_id)) : undefined;
+
+  function accept(work: Work) {
+    editCard(uid, { name: work.title, artist: work.artist || undefined });
+    documentCard(uid, { date_label: work.date, bibliography: sourceText(work) });
+    toast("Dati salvati.");
+  }
 
   async function add(files: File[]) {
     await working("Salvo la foto…", async () => {
@@ -96,6 +109,7 @@ export function CardPage() {
     if (yes) {
       back();
       await removeCard(uid);
+      if (card!.kind === "museum") await forgetCard(uid);
     }
   }
 
@@ -161,7 +175,10 @@ export function CardPage() {
           <FileButton className="btn quiet" multiple onFiles={add}>
             <Images size={20} aria-hidden /> Dalla galleria
           </FileButton>
+          {artwork && photos.length ? <LensButton photo={photos[0].uid} /> : null}
         </div>
+
+        {catalog?.ready && photos.length ? <Recognize qid={catalog.qid} photo={photos[0].uid} onAccept={accept} /> : null}
 
         {visit && item ? (
           <section>

@@ -10,6 +10,8 @@ interface Bridge {
   finish(action: string): void;
   recovered(): string;
   version(): string;
+  /** tiene lo schermo acceso mentre si scarica un catalogo */
+  keepAwake?(on: boolean): void;
 }
 
 declare global {
@@ -74,6 +76,18 @@ export async function sendArchive(action: "share" | "save", delivered: () => voi
       resolve(message);
     };
     bridge.finish(action);
+  });
+}
+
+/** Passa la foto a un'altra app, per esempio Google Lens, per cercarla in rete. */
+export async function lookUp(photo: Blob): Promise<string> {
+  const bridge = window.ArtesiaAndroid;
+  if (!bridge) return "";
+  bridge.begin("artesia-opera.jpg");
+  bridge.write(toBase64(new Uint8Array(await photo.arrayBuffer())));
+  return new Promise((resolve) => {
+    window.artesiaFileDone = (_ok, message) => resolve(message);
+    bridge.finish("look");
   });
 }
 

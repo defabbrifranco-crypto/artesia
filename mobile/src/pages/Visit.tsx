@@ -1,12 +1,15 @@
 import { Camera, Images, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import type { Work } from "../catalog/db";
+import { catalogOf, sourceText, useCatalogs } from "../catalog/store";
 import { cardName, formatDate, nameKey, text } from "../model";
 import { read, write } from "../prefs";
 import {
   addPhoto,
   addWork,
   coversByCard,
+  documentCard,
   editVisitData,
   getState,
   photosOf,
@@ -33,6 +36,7 @@ import {
   working,
 } from "../ui";
 import { Missing } from "./Missing";
+import { CatalogStatus, LensButton, Recognize } from "./Recognition";
 
 export function VisitPage() {
   const { uid = "" } = useParams();
@@ -88,6 +92,8 @@ export function VisitPage() {
       </header>
 
       <main className="with-bar">
+        <CatalogStatus visit={uid} card={visit.museum_uid ?? uid} />
+
         {others.length ? (
           <section>
             <h2>Altre foto</h2>
@@ -234,6 +240,8 @@ interface Draft {
   rating: number | null;
   existing: string;
   photos: string[];
+  /** opera proposta dal riconoscimento e confermata */
+  match?: Pick<Work, "qid" | "date" | "page" | "license" | "credit" | "consulted">;
 }
 
 export function AddWork() {
@@ -242,6 +250,7 @@ export function AddWork() {
   const state = useStore();
   const back = useGoBack(`/visita/${uid}`);
   const from = `${uid}:${params.get("foto") ?? ""}`;
+  const catalogs = useCatalogs();
   // la bozza sopravvive anche se Android chiude l'app mentre la fotocamera è aperta
   const [draft, setDraft] = useState<Draft>(() => {
     const kept = read<Draft | null>("draft", null);
@@ -255,9 +264,18 @@ export function AddWork() {
     if (!saving) write("draft", draft);
   }, [draft, saving]);
 
-  if (!state.visits.has(uid)) return <Missing what="Questa visita non c'è più." />;
+  const visit = state.visits.get(uid);
+  if (!visit) return <Missing what="Questa visita non c'è più." />;
   const photos = draft.photos.flatMap((id) => state.photos.get(id) ?? []);
   const picked = draft.existing ? state.cards.get(draft.existing) : undefined;
+  const catalog = catalogOf(catalogs, visit.museum_uid ?? uid);
+  // si cerca di riconoscere finché chi guarda non ha detto lui di che opera si tratta
+  const recognizing = Boolean(catalog?.ready && photos.length && !picked && !draft.match && !draft.title.trim());
+
+  function accept(work: Work) {
+    const { qid, date, page, license, credit, consulted } = work;
+    change({ title: work.title, artist: work.artist, match: { qid, date, page, license, credit, consulted } });
+  }
   const nameOf = (id: unknown) => text(state.cards.get(text(id))?.values.name);
   const artworks = [...state.cards.values()]
     .filter((c) => c.kind === "artwork" && !c.untitled)
@@ -292,6 +310,9 @@ export function AddWork() {
       }),
     );
     if (done) {
+      if (draft.match && !picked) {
+        documentCard(done, { date_label: draft.match.date, bibliography: sourceText(draft.match) });
+      }
       write("draft", null);
       back();
     } else setSaving(false);
@@ -308,6 +329,8 @@ export function AddWork() {
             ))}
           </div>
         ) : null}
+        {recognizing ? <Recognize qid={catalog!.qid} photo={photos[0].uid} onAccept={accept} /> : null}
+        {photos.length && !picked ? <LensButton photo={photos[0].uid} /> : null}
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -326,12 +349,20 @@ export function AddWork() {
             </div>
           ) : (
             <>
+              {draft.match ? (
+                <div className="picked">
+                  <p>Titolo e autore vengono dal catalogo del museo.</p>
+                  <button type="button" className="btn quiet" onClick={() => change({ title: "", artist: "", match: undefined })}>
+                    Non è questa
+                  </button>
+                </div>
+              ) : null}
               <Suggest
                 label="Titolo (se lo sai)"
                 value={draft.title}
-                onChange={(title) => change({ title })}
+                onChange={(title) => change({ title, match: undefined })}
                 options={artworks}
-                onPick={(o) => change({ existing: o.id, title: o.label, artist: o.detail ?? "" })}
+                onPick={(o) => change({ existing: o.id, title: o.label, artist: o.detail ?? "", match: undefined })}
               />
               <Suggest
                 label="Autore"

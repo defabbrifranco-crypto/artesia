@@ -818,3 +818,104 @@ dd {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
   font-weight: 600;
 }
+
+/* ---------- riconoscimento ---------- */
+
+.catalog-status,
+.recognition {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--linea);
+  border-radius: 4px;
+  background: var(--foglio);
+}
+.catalog-status p:first-child,
+.recognition p:first-child {
+  margin-top: 0;
+}
+.catalog-status .btn {
+  margin-top: 0.5rem;
+  margin-right: 0.5rem;
+}
+.catalog-ready {
+  margin: 0 0 1.5rem;
+  color: var(--grafite);
+  font-size: 0.95rem;
+}
+.catalog-ready a {
+  display: inline-block;
+  padding-block: 0.5rem;
+}
+.recognition {
+  margin-bottom: 0.75rem;
+  text-align: center;
+}
+.recognition .actions {
+  justify-content: center;
+  margin-bottom: 0;
+}
+/* l'immagine di confronto è grande quanto serve per paragonarla alla foto */
+.match {
+  overflow-wrap: anywhere;
+}
+.match .canvas {
+  height: 13rem;
+  margin-bottom: 0.9rem;
+}
+.match p {
+  margin: 0.1rem 0;
+}
+.match-title {
+  font: italic 500 1.25rem/1.25 var(--serif);
+}
+.searching {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+progress {
+  width: 100%;
+  height: 0.7rem;
+  accent-color: var(--lapis);
+}
+.find .btn {
+  margin-bottom: 1rem;
+}
+.hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hits li + li {
+  margin-top: 0.6rem;
+}
+.hits button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--linea);
+  border-radius: 4px;
+  background: var(--foglio);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.hits small {
+  color: var(--lapis);
+  font-weight: 600;
+}
+.catalog-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.4rem;
+}
+.catalog-row small {
+  display: block;
+  color: var(--grafite);
+}
+

@@ -1,11 +1,12 @@
 import { Download, FolderInput, Save, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { inApp, sendArchive } from "../android";
+import { removeCatalog, useCatalogs } from "../catalog/store";
 import { now } from "../model";
 import { read, write } from "../prefs";
 import { useStore } from "../store";
 import { loadArchive, outgoing, type Loaded } from "../transfer";
-import { busy, FileButton, toast, working } from "../ui";
+import { ask, busy, FileButton, toast, working } from "../ui";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -107,6 +108,8 @@ export function More() {
           ) : null}
         </section>
 
+        <Downloaded />
+
         <section>
           <h2>Nel telefono</h2>
           <p>
@@ -115,12 +118,48 @@ export function More() {
             {space ? `, ${space} occupati` : ""}.
           </p>
           <p className="hint">
-            L'app non usa internet: tutto resta nel telefono finché non lo mandi tu. Se disinstalli l'app, ciò che non hai
-            portato sul PC va perso.
+            Visite, appunti e foto restano nel telefono finché non li mandi tu. L'app usa internet solo per scaricare i
+            cataloghi delle opere. Se disinstalli l'app, ciò che non hai portato sul PC va perso.
           </p>
           <p className="hint">ARTESIA per il telefono, versione {window.ArtesiaAndroid?.version() ?? "di prova"}.</p>
         </section>
       </main>
     </>
+  );
+}
+
+/** I cataloghi per il riconoscimento, per poterli togliere quando non servono più. */
+function Downloaded() {
+  const catalogs = useCatalogs();
+  if (!catalogs.museums.size) return null;
+  return (
+    <section>
+      <h2>Cataloghi per il riconoscimento</h2>
+      <ul className="rows">
+        {[...catalogs.museums.values()].map((museum) => (
+          <li key={museum.qid} className="catalog-row">
+            <span>
+              {museum.label}
+              <small>{count(museum.ready, "opera", "opere")}</small>
+            </span>
+            <button
+              type="button"
+              className="btn danger"
+              onClick={async () => {
+                const yes = await ask({
+                  title: "Eliminare il catalogo?",
+                  message: `${museum.label}. Le tue opere e le tue foto restano.`,
+                  confirm: "Elimina",
+                  danger: true,
+                });
+                if (yes) await working("Elimino il catalogo…", () => removeCatalog(museum.qid));
+              }}
+            >
+              Elimina
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

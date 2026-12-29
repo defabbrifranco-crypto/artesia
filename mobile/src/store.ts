@@ -234,6 +234,14 @@ export function editCard(
   }
 }
 
+/** Completa una scheda nata sul telefono con i dati del catalogo, senza toccare ciò che c'è già. */
+export function documentCard(uid: string, found: Record<string, string>) {
+  const card = state.cards.get(uid);
+  if (!card || card.origin !== "phone") return;
+  const added = Object.entries(found).filter(([key, value]) => value && !text(card.values[key]));
+  if (added.length) void putCard({ ...card, values: { ...card.values, ...Object.fromEntries(added) }, editedAt: now() });
+}
+
 /** Perché una scheda non si può eliminare, o stringa vuota se si può. */
 export function blockedRemoval(card: Card): string {
   const all = [...state.cards.values()];

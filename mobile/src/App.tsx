@@ -5,6 +5,7 @@ import { addPhoto, failures, getState, useStore } from "./store";
 import { closeTopOverlay, Layers, Tabs, toast, working } from "./ui";
 import { Works, SearchPage } from "./pages/Browse";
 import { CardPage } from "./pages/Card";
+import { CatalogPage } from "./pages/Catalog";
 import { Home, NewVisit } from "./pages/Home";
 import { Missing } from "./pages/Missing";
 import { More } from "./pages/More";
@@ -112,6 +113,7 @@ export function App() {
           <Route path="/nuova-visita" element={<NewVisit />} />
           <Route path="/visita/:uid" element={<VisitPage />} />
           <Route path="/visita/:uid/opera" element={<AddWork />} />
+          <Route path="/visita/:uid/catalogo" element={<CatalogPage />} />
           <Route path="/scheda/:uid" element={<CardPage />} />
           <Route path="/opere" element={<Works />} />
           <Route path="/cerca" element={<SearchPage />} />

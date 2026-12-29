@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.artesia.diario"
-    android:versionCode="1"
-    android:versionName="1.0">
+    android:versionCode="2"
+    android:versionName="1.1">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
-    <!-- Serve alla pagina interna dell'app; MainActivity rifiuta ogni richiesta verso l'esterno. -->
+    <!-- Serve a scaricare il catalogo delle opere: MainActivity rifiuta ogni altro sito. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

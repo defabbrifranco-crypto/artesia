@@ -24,6 +24,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -84,6 +85,9 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setGeolocationEnabled(false);
+        // Wikimedia chiede ai programmi di presentarsi; il modello del telefono non serve dirlo
+        settings.setUserAgentString("Mozilla/5.0 (Linux; Android) ARTESIA/" + version()
+                + " (+https://github.com/defabbrifranco-crypto/artesia)");
 
         web.addJavascriptInterface(new Bridge(), "ArtesiaAndroid");
         web.setWebViewClient(new Pages());
@@ -375,27 +379,44 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            if ("save".equals(action)) {
+            if ("look".equals(action)) {
+                // una foto da cercare in rete: chi usa l'app sceglie a chi darla (Google Lens)
+                startActivity(Intent.createChooser(send("image/jpeg"), "Cerca con Google Lens"));
+                done(true, "");
+            } else if ("save".equals(action)) {
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("application/zip");
                 intent.putExtra(Intent.EXTRA_TITLE, archive.getName());
                 startActivityForResult(intent, SAVE);
             } else {
-                Uri uri = Files.uri(archive);
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType("application/zip");
-                send.putExtra(Intent.EXTRA_STREAM, uri);
-                send.setClipData(ClipData.newRawUri(archive.getName(), uri));
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                 if (Build.VERSION.SDK_INT >= 31) flags |= 0x02000000; // PendingIntent.FLAG_MUTABLE
                 PendingIntent picked = PendingIntent.getBroadcast(this, 0, new Intent(this, ShareReceiver.class), flags);
-                startActivity(Intent.createChooser(send, "Porta le visite sul PC", picked.getIntentSender()));
+                startActivity(Intent.createChooser(send("application/zip"), "Porta le visite sul PC", picked.getIntentSender()));
                 done(true, "");
             }
         } catch (ActivityNotFoundException error) {
             done(false, "Su questo telefono non trovo un'app adatta.");
+        }
+    }
+
+    /** La richiesta di condivisione del file preparato dalla pagina. */
+    private Intent send(String type) {
+        Uri uri = Files.uri(archive);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType(type);
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.setClipData(ClipData.newRawUri(archive.getName(), uri));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return send;
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception error) {
+            return "";
         }
     }
 
@@ -466,11 +487,19 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            try {
-                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            } catch (Exception error) {
-                return "";
-            }
+            return MainActivity.this.version();
+        }
+
+        /** Lo schermo resta acceso mentre si scarica un catalogo. */
+        @JavascriptInterface
+        public void keepAwake(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
         }
     }
 
@@ -492,12 +521,24 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Le pagine escono dall'APK. Nessuna richiesta va in rete: i collegamenti si aprono nel browser. */
+    /** I soli siti a cui la pagina si può collegare: il catalogo libero delle opere. */
+    static boolean catalog(Uri url) {
+        String host = url.getHost();
+        return "https".equals(url.getScheme())
+                && ("www.wikidata.org".equals(host) || "query.wikidata.org".equals(host)
+                        || "commons.wikimedia.org".equals(host) || "upload.wikimedia.org".equals(host));
+    }
+
+    /**
+     * Le pagine escono dall'APK. In rete vanno solo le richieste di dati al catalogo, mai come
+     * pagina da mostrare: i collegamenti si aprono nel browser.
+     */
     private final class Pages extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             if (HOST.equals(url.getHost())) return serve(url.getPath());
+            if (catalog(url) && !request.isForMainFrame()) return null;
             String scheme = url.getScheme();
             return "http".equals(scheme) || "https".equals(scheme) ? missing() : null;
         }
