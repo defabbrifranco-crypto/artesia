@@ -3,12 +3,26 @@
 L'esportazione è un documento unico con fonti, entità, relazioni, collezioni e
 visite. Le entità sono identificate dal loro `uid`, così il documento può essere
 reimportato più volte: le entità già presenti vengono aggiornate, le altre create.
-Le immagini non sono incluse (sono nei backup completi): nell'importazione le foto
-già presenti nell'archivio vengono ricollegate, le altre segnalate come mancanti.
+
+Il documento JSON non contiene le immagini. L'archivio ZIP (`artesia-export.json` più
+la cartella `photos/`) sì: è il formato con cui PC e telefono si scambiano i dati.
+
+Un file con `"origin": "phone"` è una raccolta fatta sul campo: l'importazione non
+cancella e non svuota mai nulla di ciò che è già nell'archivio. Voto, preferito, dati di
+una visita e dati di una scheda nata sul telefono cambiano solo se la modifica fatta sul
+telefono è la più recente; gli appunti diversi si affiancano, non si sostituiscono.
 """
 
 from __future__ import annotations
 
+import hashlib
+import io
+import json
+import re
+import zipfile
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -19,6 +33,7 @@ from ..config import Settings
 from ..errors import ApiError
 from ..kinds import ASSERTION_STATUSES, KINDS, RELIABILITY_LEVELS, get_kind, kind_fields
 from ..models import (
+    Artwork,
     Assertion,
     Collection,
     CollectionItem,
@@ -33,7 +48,7 @@ from ..models import (
     utcnow,
 )
 from ..serialization import iso, parse_date
-from ..storage import photo_path
+from ..storage import photo_path, save_photo
 from .entities import (
     DETAIL_MODELS,
     assign,
@@ -48,12 +63,15 @@ from .entities import (
     list_photos,
     load_details,
     set_tags,
+    sort_key,
     source_dict,
 )
 from .sources import apply_source_fields
 
 EXPORT_FORMAT = 1
 EXPORT_NAME = "artesia-export"
+DATA_ENTRY = "artesia-export.json"
+UID_PATTERN = re.compile(r"[0-9a-f]{32}")
 PHOTO_FIELDS = (
     "uid",
     "original_filename",
@@ -84,6 +102,7 @@ def export_data(session: Session, kinds: list[str] | None = None) -> dict:
 
     all_uids = dict(session.execute(select(Entity.id, Entity.uid)).all())
     source_uids = dict(session.execute(select(Source.id, Source.uid)).all())
+    visit_uids = dict(session.execute(select(Visit.id, Visit.uid)).all())
     entities = list(session.scalars(select(Entity).order_by(Entity.id)))
     if selected is not None:
         entities = [e for e in entities if e.kind in selected]
@@ -108,21 +127,25 @@ def export_data(session: Session, kinds: list[str] | None = None) -> dict:
             }
             for a in list_assertions(session, entity.id)
         ]
+        personal = get_personal(session, entity.id)
+        entry = session.get(UserEntry, entity.id)
+        if entry is not None:
+            personal["updated_at"] = iso(entry.updated_at)
         entity_records.append(
             {
                 "uid": entity.uid,
                 "kind": entity.kind,
+                "updated_at": iso(entity.updated_at),
                 "values": values,
                 "tags": get_tags(session, entity.id),
-                "personal": get_personal(session, entity.id),
+                "personal": personal,
                 "notes": [
                     {"body": n["body"], "created_at": n["created_at"]}
                     for n in list_notes(session, entity_id=entity.id)
                 ],
                 "assertions": assertions,
                 "photos": [
-                    {key: photo[key] for key in PHOTO_FIELDS}
-                    for photo in list_photos(session, entity_id=entity.id)
+                    _photo_record(photo, visit_uids) for photo in list_photos(session, entity_id=entity.id)
                 ],
             }
         )
@@ -183,7 +206,14 @@ def export_data(session: Session, kinds: list[str] | None = None) -> dict:
                 "city": visit.city,
                 "visit_date": iso(visit.visit_date),
                 "notes": visit.notes,
+                "updated_at": iso(visit.updated_at),
                 "items": items,
+                # le foto della visita che non sono anche di un'opera
+                "photos": [
+                    _photo_record(photo, visit_uids)
+                    for photo in list_photos(session, visit_id=visit.id)
+                    if photo["entity_id"] is None
+                ],
                 "entries": [
                     {"body": n["body"], "created_at": n["created_at"]}
                     for n in list_notes(session, visit_id=visit.id)
@@ -206,15 +236,132 @@ def export_data(session: Session, kinds: list[str] | None = None) -> dict:
     }
 
 
+def _photo_record(photo: dict, visit_uids: dict[int, str]) -> dict:
+    record = {key: photo[key] for key in PHOTO_FIELDS}
+    if photo["visit_id"] is not None:
+        record["visit_uid"] = visit_uids.get(photo["visit_id"])
+    return record
+
+
+def export_archive(
+    session: Session, settings: Settings, target: Path, kinds: list[str] | None = None
+) -> None:
+    """Scrive in `target` uno ZIP con i dati e le immagini ridotte (per il telefono)."""
+    payload = export_data(session, kinds)
+    payload["origin"] = "pc"
+    photos = {p.uid: p for p in session.scalars(select(Photo))}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        for owner in [*payload["entities"], *payload["visits"]]:
+            for record in owner["photos"]:
+                path = photo_path(settings, photos[record["uid"]], "large")
+                if path.is_file():
+                    record["file"] = f"photos/{record['uid']}.jpg"
+                    archive.write(path, record["file"], compress_type=zipfile.ZIP_STORED)
+        archive.writestr(DATA_ENTRY, json.dumps(payload, ensure_ascii=False, default=str))
+
+
 # --------------------------------------------------------------------------------------
 # Importazione
 # --------------------------------------------------------------------------------------
 
 
+def _instant(value: Any) -> datetime | None:
+    """Un orario ISO 8601 come orario UTC senza fuso, per i confronti con l'archivio."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.astimezone(UTC).replace(tzinfo=None) if parsed.tzinfo else parsed
+
+
+def _name_key(name: Any) -> str:
+    return " ".join(sort_key(str(name or "")).split())
+
+
+def _is_newer(value: Any, stored: datetime) -> bool:
+    moment = _instant(value)
+    return moment is not None and moment > stored
+
+
+def _merge_text(stored: str | None, incoming: Any) -> str | None:
+    """Unisce due versioni di un appunto senza perdere nulla."""
+    old, new = (stored or "").strip(), str(incoming or "").strip()
+    if not new or new in old:
+        return stored
+    if old in new:
+        return new
+    return f"{old}\n\n{new}"
+
+
+def _phone_personal(entry: UserEntry, phone: dict, *, seen_before: bool) -> dict:
+    """Voto, preferito e data quando arrivano dal telefono e sul PC ci sono già.
+
+    Un voto vuoto o un preferito spento non cancellano quelli del PC, e un valore diverso
+    sostituisce quello del PC solo se è più recente. `seen_before` dice se il telefono
+    conosceva la scheda del PC quando ha cambiato la data.
+    """
+    newer = _is_newer(phone.get("updated_at"), entry.updated_at)
+    merged = {"rating": entry.rating, "favorite": entry.favorite, "seen_at": iso(entry.seen_at)}
+    if phone.get("rating") is not None and (entry.rating is None or newer):
+        merged["rating"] = phone["rating"]
+    if phone.get("favorite") and newer:
+        merged["favorite"] = True
+    if phone.get("seen_at") and (entry.seen_at is None or (newer and seen_before)):
+        merged["seen_at"] = phone["seen_at"]
+    return merged
+
+
+class _Matcher:
+    """Ritrova una scheda creata sul telefono che nell'archivio esiste già con un altro `uid`.
+
+    Si confronta il nome senza maiuscole né accenti. Per le opere serve anche lo stesso
+    autore: due «Madonna col Bambino» senza autore restano due opere distinte.
+    """
+
+    def __init__(self, session: Session, entities: list[Entity]) -> None:
+        self.session = session
+        self.by_name: dict[tuple[str, str], list[Entity]] = {}
+        self.artist_of = dict(session.execute(select(Artwork.entity_id, Artwork.artist_id)).all())
+        for entity in entities:
+            self.add(entity)
+
+    def add(self, entity: Entity, artist_id: int | None = None) -> None:
+        self.by_name.setdefault((entity.kind, _name_key(entity.name)), []).append(entity)
+        if artist_id is not None:
+            self.artist_of[entity.id] = artist_id
+
+    def find(
+        self, kind: str, name: Any, *, artist_id: int | None = None, city: Any = None
+    ) -> Entity | None:
+        found = self.by_name.get((kind, _name_key(name)), [])
+        if kind == "artwork":
+            found = [e for e in found if artist_id is not None and self.artist_of.get(e.id) == artist_id]
+        if kind == "museum" and city:
+            details = load_details(self.session, found)
+            found = [
+                e
+                for e in found
+                if _name_key(getattr(details.get(e.id), "city", None) or (e.extra or {}).get("city"))
+                in ("", _name_key(city))
+            ]
+        return found[0] if found else None
+
+
 def import_data(
-    session: Session, settings: Settings, payload: dict, *, dry_run: bool = False
+    session: Session,
+    settings: Settings,
+    payload: dict,
+    *,
+    dry_run: bool = False,
+    read_file: Callable[[str], bytes | None] | None = None,
 ) -> dict:
-    """Importa un'esportazione. Con `dry_run` esegue tutto e poi annulla le modifiche."""
+    """Importa un'esportazione. Con `dry_run` esegue tutto e poi annulla le modifiche.
+
+    `read_file` restituisce il contenuto di un'immagine dell'archivio ZIP, se c'è.
+    """
     if (
         not isinstance(payload, dict)
         or payload.get("app") != "ARTESIA"
@@ -226,6 +373,8 @@ def import_data(
     for section in ("sources", "entities", "relations", "collections", "visits"):
         if not isinstance(payload.get(section, []), list):
             raise ApiError(422, "invalid_export", f"La sezione «{section}» non è valida.")
+    phone = payload.get("origin") == "phone"
+    photo_jobs: list[tuple[str, int, int | None, str | None, dict, str | None]] = []
 
     report: dict[str, Any] = {
         "dry_run": dry_run,
@@ -286,8 +435,12 @@ def import_data(
     id_by_uid = {e.uid: e.id for e in entity_by_uid.values()}
     pending_refs: list[tuple[Entity, str, dict, int]] = []
     imported_entities: list[tuple[Entity, int, dict, bool]] = []
+    matcher = _Matcher(session, list(entity_by_uid.values())) if phone else None
+    records = list(enumerate(payload.get("entities", [])))
+    if phone:
+        records.sort(key=lambda pair: isinstance(pair[1], dict) and pair[1].get("kind") == "artwork")
 
-    for index, record in enumerate(payload.get("entities", [])):
+    for index, record in records:
         try:
             if not isinstance(record, dict):
                 raise ApiError(422, "invalid_record", "Record non valido.")
@@ -302,6 +455,16 @@ def import_data(
             refs = {k: v for k, v in values.items() if k in ref_names}
 
             entity = entity_by_uid.get(uid)
+            if entity is None and matcher is not None and not record.get("untitled"):
+                entity = matcher.find(
+                    kind.name,
+                    values.get("name"),
+                    artist_id=id_by_uid.get(values.get("artist_id")),
+                    city=values.get("city"),
+                )
+                if entity is not None:
+                    entity_by_uid[uid] = entity
+                    id_by_uid[uid] = entity.id
             if entity is not None and entity.kind != kind.name:
                 raise ApiError(
                     422, "kind_mismatch", f"L'entità esistente è di tipo {entity.kind}, non {kind.name}."
@@ -319,12 +482,39 @@ def import_data(
                 entity_by_uid[uid] = entity
                 id_by_uid[uid] = entity.id
                 bump("created", "entities")
+                if matcher is not None:
+                    entity.name = coerced.get("name", "")
+                    if not record.get("untitled"):
+                        matcher.add(entity, id_by_uid.get(values.get("artist_id")))
             else:
                 detail = load_details(session, [entity]).get(entity.id)
                 if detail is None and kind.name in DETAIL_MODELS:
                     detail = DETAIL_MODELS[kind.name](entity_id=entity.id)
                     session.add(detail)
-                bump("updated", "entities")
+                if phone:
+                    # dal telefono si completano i campi vuoti; una scheda nata sul telefono
+                    # (stesso `uid`) accetta anche le correzioni fatte dopo l'ultima del PC
+                    current = field_values(entity, detail)
+                    born_there = record.get("origin") == "phone"
+                    corrected = born_there and entity.uid == uid and _is_newer(
+                        record.get("updated_at"), entity.updated_at
+                    )
+                    coerced = {
+                        k: v
+                        for k, v in coerced.items()
+                        if born_there and v and v != current.get(k)
+                        and (corrected or current.get(k) in (None, ""))
+                    }
+                    refs = {
+                        k: v
+                        for k, v in refs.items()
+                        if born_there and v
+                        and (current.get(k) is None or (corrected and id_by_uid.get(v) != current.get(k)))
+                    }
+                    if coerced or refs:
+                        bump("updated", "entities")
+                else:
+                    bump("updated", "entities")
             assign(entity, detail, coerced)
             finalize(session, entity, detail)
             pending_refs.append((entity, uid, refs, index))
@@ -351,14 +541,19 @@ def import_data(
         assign(entity, detail, resolved)
         finalize(session, entity, detail)
 
-    # --- dati personali, fonti e foto delle entità ---
-    existing_photo_uids = set(session.scalars(select(Photo.uid)))
+    # --- dati personali, fonti e appunti delle entità ---
     for entity, index, record, created in imported_entities:
         uid = entity.uid
         try:
             if isinstance(record.get("tags"), list):
                 set_tags(session, entity, [str(t) for t in record["tags"]], commit=False)
             personal = record.get("personal")
+            if phone and not created and isinstance(personal, dict):
+                current_entry = session.get(UserEntry, entity.id)
+                if current_entry is not None:
+                    personal = _phone_personal(
+                        current_entry, personal, seen_before=record.get("origin") == "pc"
+                    )
             if isinstance(personal, dict):
                 rating = personal.get("rating")
                 if rating is not None and not (isinstance(rating, int) and 1 <= rating <= 5):
@@ -372,12 +567,18 @@ def import_data(
                 entry.seen_at = parse_date(personal.get("seen_at"))
             # appunti e informazioni: un'importazione ripetuta sostituisce quelli dell'entità
             if isinstance(record.get("notes"), list):
-                if not created:
+                present_notes: set[str] = set()
+                if phone:
+                    present_notes = set(session.scalars(select(Note.body).where(Note.entity_id == entity.id)))
+                elif not created:
                     session.execute(delete(Note).where(Note.entity_id == entity.id))
                 for note in record["notes"]:
                     body = (note.get("body") or "").strip() if isinstance(note, dict) else ""
-                    if body:
+                    if body and body not in present_notes:
                         session.add(Note(entity_id=entity.id, body=body))
+                        if phone:
+                            present_notes.add(body)
+                            bump("created", "notes")
             if isinstance(record.get("assertions"), list):
                 if not created:
                     session.execute(delete(Assertion).where(Assertion.entity_id == entity.id))
@@ -413,20 +614,8 @@ def import_data(
                         )
                     )
             for photo in record.get("photos") or []:
-                if not isinstance(photo, dict):
-                    continue
-                photo_uid = photo.get("uid")
-                if photo_uid in existing_photo_uids:
-                    continue
-                duplicate = session.scalar(select(Photo).where(Photo.sha256 == photo.get("sha256")))
-                if duplicate is not None and photo_path(settings, duplicate, "thumb").exists():
-                    continue
-                warn(
-                    "entities",
-                    f"Immagine non presente nell'archivio: {photo.get('original_filename') or photo_uid}. "
-                    "Per ripristinare le foto usa un backup completo.",
-                    uid,
-                )
+                if isinstance(photo, dict):
+                    photo_jobs.append(("entities", index, entity.id, photo.get("visit_uid"), photo, uid))
         except ApiError as exc:
             error("entities", index, exc.message)
     session.flush()
@@ -536,27 +725,46 @@ def import_data(
             if record.get("museum_uid") and museum_id is None:
                 warn("visits", f"Museo non trovato: {record['museum_uid']}", record["uid"])
             name = (record.get("museum_name") or "").strip()
+            city = (record.get("city") or "").strip()[:120] or None
+            if museum_id is None and matcher is not None:
+                museum = matcher.find("museum", name, city=city)
+                museum_id = museum.id if museum else None
             if museum_id is not None:
                 name = session.get(Entity, museum_id).name
             if not name:
                 raise ApiError(422, "missing_museum_name", "Visita senza museo.")
             visit = session.scalar(select(Visit).where(Visit.uid == record["uid"]))
             created = visit is None
+            # appunti e dati (museo, città, data) si cambiano in momenti diversi
+            newer = not created and _is_newer(record.get("updated_at"), visit.updated_at)
+            data_newer = not created and _is_newer(record.get("data_updated_at"), visit.updated_at)
+            fields = {
+                "visit_date": visit_date,
+                "museum_name": name[:255],
+                "museum_id": museum_id,
+                "place_id": place_id,
+                "city": city,
+                "notes": (record.get("notes") or "").strip() or None,
+            }
             if created:
-                visit = Visit(uid=record["uid"], visit_date=visit_date, museum_name=name[:255])
+                visit = Visit(uid=record["uid"], **fields)
                 session.add(visit)
                 session.flush()
                 bump("created", "visits")
             else:
-                visit.visit_date = visit_date
-                visit.museum_name = name[:255]
+                for key, value in fields.items():
+                    current = getattr(visit, key)
+                    if not phone:
+                        setattr(visit, key, value)
+                    elif key == "notes":
+                        if newer or not current:
+                            visit.notes = _merge_text(current, value)
+                    elif value and (data_newer or not current):
+                        # dal telefono non si svuota mai un campo dell'archivio
+                        setattr(visit, key, value)
                 bump("updated", "visits")
-            visit.museum_id = museum_id
-            visit.place_id = place_id
-            visit.city = (record.get("city") or "").strip()[:120] or None
-            visit.notes = (record.get("notes") or "").strip() or None
             present = {
-                item.entity_id
+                item.entity_id: item
                 for item in session.scalars(select(VisitItem).where(VisitItem.visit_id == visit.id))
             }
             position = (
@@ -571,30 +779,89 @@ def import_data(
                     warn("visits", f"Opera della visita «{name}» non trovata.", record["uid"])
                     continue
                 if entity_id in present:
+                    if phone and (newer or not present[entity_id].note):
+                        present[entity_id].note = _merge_text(present[entity_id].note, item.get("note"))
                     bump("skipped", "visit_items")
                     continue
                 position += 1
-                session.add(
-                    VisitItem(
-                        visit_id=visit.id,
-                        entity_id=entity_id,
-                        note=(item.get("note") or "").strip() or None,
-                        position=position,
-                    )
+                added = VisitItem(
+                    visit_id=visit.id,
+                    entity_id=entity_id,
+                    note=(item.get("note") or "").strip() or None,
+                    position=position,
                 )
-                present.add(entity_id)
+                session.add(added)
+                present[entity_id] = added
                 bump("created", "visit_items")
             if isinstance(record.get("entries"), list):
-                if not created:
+                present_entries: set[str] = set()
+                if phone:
+                    present_entries = set(session.scalars(select(Note.body).where(Note.visit_id == visit.id)))
+                elif not created:
                     session.execute(delete(Note).where(Note.visit_id == visit.id))
                 for note in record["entries"]:
                     body = (note.get("body") or "").strip() if isinstance(note, dict) else ""
-                    if body:
+                    if body and body not in present_entries:
                         session.add(Note(visit_id=visit.id, body=body))
+            for photo in record.get("photos") or []:
+                if isinstance(photo, dict):
+                    photo_jobs.append(("visits", index, None, record["uid"], photo, record["uid"]))
         except ApiError as exc:
             error("visits", index, exc.message)
         except (TypeError, ValueError, AttributeError) as exc:
             error("visits", index, f"Record non valido: {exc}")
+
+    # --- immagini (per ultime: possono appartenere a una visita appena creata) ---
+    session.flush()
+    visit_ids = dict(session.execute(select(Visit.uid, Visit.id)).all())
+    photo_uids = set(session.scalars(select(Photo.uid)))
+    for section, index, entity_id, visit_uid, photo, owner_uid in photo_jobs:
+        uid = photo.get("uid")
+        if uid in photo_uids:
+            continue
+        data = None
+        if read_file is not None and photo.get("file"):
+            data = read_file(str(photo["file"]))
+        if data is None:
+            duplicate = session.scalar(select(Photo).where(Photo.sha256 == photo.get("sha256")))
+            if duplicate is not None and photo_path(settings, duplicate, "thumb").exists():
+                continue
+            warn(
+                section,
+                f"Immagine non presente nell'archivio: {photo.get('original_filename') or uid}. "
+                "Per ripristinare le foto usa un backup completo.",
+                owner_uid,
+            )
+            continue
+        visit_id = visit_ids.get(visit_uid) if visit_uid else None
+        if entity_id is None and visit_id is None:
+            warn(section, "Immagine senza opera né visita: saltata.", owner_uid)
+            continue
+        same_owner = Photo.entity_id == entity_id if entity_id is not None else Photo.visit_id == visit_id
+        digest = hashlib.sha256(data).hexdigest()
+        if session.scalar(select(Photo.id).where(Photo.sha256 == digest, same_owner)):
+            bump("skipped", "photos")
+            continue
+        if not dry_run:
+            try:
+                with session.begin_nested():
+                    save_photo(
+                        session,
+                        settings,
+                        io.BytesIO(data),
+                        photo.get("original_filename"),
+                        entity_id=entity_id,
+                        visit_id=visit_id,
+                        caption=(photo.get("caption") or "").strip() or None,
+                        uid=uid if isinstance(uid, str) and UID_PATTERN.fullmatch(uid) else None,
+                        taken_at=_instant(photo.get("taken_at")),
+                        commit=False,
+                    )
+            except ApiError as exc:
+                error(section, index, exc.message)
+                continue
+        photo_uids.add(uid)
+        bump("created", "photos")
 
     if dry_run:
         session.rollback()

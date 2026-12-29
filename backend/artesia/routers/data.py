@@ -5,19 +5,21 @@ from __future__ import annotations
 import json
 import shutil
 import uuid
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from ..config import Settings
 from ..errors import ApiError
 from ..services import system as system_service
 from ..services.backup import create_backup, inspect_backup, restore_backup
 from ..services.entities import rebuild_search_index
-from ..services.export_import import export_data, import_data
+from ..services.export_import import DATA_ENTRY, export_archive, export_data, import_data
 from .deps import get_session, get_settings
 
 router = APIRouter(prefix="/api/system", tags=["data"])
@@ -112,14 +114,25 @@ def restore_upload(
         target.unlink(missing_ok=True)
 
 
-@router.get("/export", summary="Esporta i dati in JSON")
+@router.get("/export", summary="Esporta i dati in JSON, oppure in ZIP con le immagini")
 def export(
     kinds: str | None = Query(None, description="Tipi da esportare, separati da virgola"),
+    photos: bool = Query(False, description="ZIP con le immagini ridotte, per il telefono"),
     session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     selected = [k.strip() for k in kinds.split(",") if k.strip()] if kinds else None
-    payload = export_data(session, selected)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    if photos:
+        target = settings.tmp_dir / f"export-{uuid.uuid4().hex}.zip"
+        export_archive(session, settings, target, selected)
+        return FileResponse(
+            target,
+            media_type="application/zip",
+            filename=f"artesia-per-telefono-{stamp}.zip",
+            background=BackgroundTask(target.unlink, missing_ok=True),
+        )
+    payload = export_data(session, selected)
     body = json.dumps(payload, ensure_ascii=False, default=str)
     return Response(
         content=body,
@@ -130,23 +143,47 @@ def export(
     )
 
 
-@router.post("/import", summary="Importa un'esportazione JSON")
+def _parse_export(data: bytes) -> dict:
+    if len(data) > MAX_IMPORT_BYTES:
+        raise ApiError(413, "file_too_large", "Il file supera la dimensione massima consentita.")
+    try:
+        return json.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ApiError(422, "invalid_json", "Il file non contiene un JSON valido.") from exc
+
+
+@router.post("/import", summary="Importa un'esportazione JSON o ZIP (anche dal telefono)")
 def import_export(
     file: UploadFile = File(...),
     dry_run: bool = Form(False),
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    data = file.file.read(MAX_IMPORT_BYTES + 1)
-    if len(data) > MAX_IMPORT_BYTES:
-        raise ApiError(413, "file_too_large", "Il file supera la dimensione massima consentita.")
-    if not data:
-        raise ApiError(400, "empty_file", "Il file caricato è vuoto.")
+    target = settings.tmp_dir / f"upload-{uuid.uuid4().hex}.import"
     try:
-        payload = json.loads(data.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ApiError(422, "invalid_json", "Il file non contiene un JSON valido.") from exc
-    return import_data(session, settings, payload, dry_run=dry_run)
+        _store_upload(file, target, MAX_BACKUP_BYTES)
+        if not zipfile.is_zipfile(target):
+            with target.open("rb") as handle:
+                payload = _parse_export(handle.read(MAX_IMPORT_BYTES + 1))
+            return import_data(session, settings, payload, dry_run=dry_run)
+        try:
+            with zipfile.ZipFile(target) as archive:
+                sizes = {info.filename: info.file_size for info in archive.infolist()}
+                if sizes.get(DATA_ENTRY, MAX_IMPORT_BYTES + 1) > MAX_IMPORT_BYTES:
+                    raise ApiError(422, "invalid_export", "Il file non è un'esportazione di ARTESIA.")
+                limit = settings.max_upload_mb * 1024 * 1024
+
+                def read_file(name: str) -> bytes | None:
+                    if not name.startswith("photos/") or sizes.get(name, limit + 1) > limit:
+                        return None
+                    return archive.read(name)
+
+                payload = _parse_export(archive.read(DATA_ENTRY))
+                return import_data(session, settings, payload, dry_run=dry_run, read_file=read_file)
+        except zipfile.BadZipFile as exc:
+            raise ApiError(422, "invalid_export", "Il file ZIP è danneggiato.") from exc
+    finally:
+        target.unlink(missing_ok=True)
 
 
 @router.post("/reindex", summary="Ricostruisce l'indice di ricerca")

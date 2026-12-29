@@ -210,6 +210,8 @@ const SECTION_NAMES: Record<string, string> = {
   collection_items: "voci nelle collezioni",
   visits: "visite",
   visit_items: "opere nelle visite",
+  photos: "foto",
+  notes: "appunti",
 };
 const counts = (group: Record<string, number>) =>
   Object.entries(group)
@@ -239,16 +241,21 @@ function Transfer() {
     <section>
       <h2>Esporta e importa i dati</h2>
       <p>
-        L'esportazione è un file di testo (JSON) con le informazioni delle schede. Le foto non sono comprese: per quelle
-        c'è il backup.
+        L'archivio per il telefono contiene schede, visite e foto ridotte: aprilo dall'app, alla voce Altro. Il file JSON
+        contiene solo le informazioni, senza foto. Per una copia completa usa il backup.
       </p>
-      <a className="btn secondary" href="/api/system/export" download>
-        <Download size={16} /> Esporta i dati
-      </a>
-      <Field label="Importa un'esportazione" hint="Prima viene fatta una prova che non scrive nulla">
+      <div className="actions">
+        <a className="btn secondary" href="/api/system/export?photos=true" download>
+          <Download size={16} /> Archivio per il telefono
+        </a>
+        <a className="btn secondary" href="/api/system/export" download>
+          <Download size={16} /> Solo dati (JSON)
+        </a>
+      </div>
+      <Field label="Importa dal telefono o da un'esportazione" hint="Prima viene fatta una prova che non scrive nulla">
         <input
           type="file"
-          accept=".json,application/json"
+          accept=".json,.zip,application/json,application/zip"
           onChange={(e) => {
             const chosen = e.target.files?.[0] ?? null;
             setFile(chosen);
