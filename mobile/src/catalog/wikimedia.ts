@@ -35,9 +35,10 @@ const COMMONS = "https://commons.wikimedia.org/w/api.php";
 /** Oltre questo numero si tengono le opere più note: sono quelle che si fotografano. */
 export const MAX_WORKS = 2000;
 
+/** `detail` dice quale sito non ha risposto e perché: una rete assente e un blocco della pagina restano indistinguibili. */
 export class Offline extends Error {
-  constructor() {
-    super("Non riesco a collegarmi a Wikimedia: controlla la connessione.");
+  constructor(detail = "") {
+    super("Non riesco a collegarmi a Wikimedia: controlla la connessione." + (detail ? ` (${detail})` : ""));
   }
 }
 
@@ -54,14 +55,26 @@ export const wait = (ms: number, signal?: AbortSignal) =>
     );
   });
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
 /** Richiesta con tempo massimo, nuovi tentativi e rispetto dell'invito a rallentare. */
 export async function request(url: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     if (signal?.aborted) throw new DOMException("Interrotto", "AbortError");
     const controller = new AbortController();
+    let timedOut = false;
     const stop = () => controller.abort();
     signal?.addEventListener("abort", stop);
-    const timer = setTimeout(stop, 70_000);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, 70_000);
     let response: Response;
     let body: Blob;
     try {
@@ -69,7 +82,9 @@ export async function request(url: string, init: RequestInit = {}, signal?: Abor
       body = await response.blob();
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (attempt >= 2) throw new Offline();
+      if (attempt >= 2) {
+        throw new Offline(`${hostOf(url)}: ${timedOut ? "nessuna risposta in 70 secondi" : "richiesta non riuscita o bloccata"}`);
+      }
       await wait(2000 * (attempt + 1), signal);
       continue;
     } finally {
@@ -82,7 +97,15 @@ export async function request(url: string, init: RequestInit = {}, signal?: Abor
       await wait(1000 * Math.min(120, asked > 0 ? asked : 5 * 2 ** attempt), signal);
       continue;
     }
-    if (!response.ok) throw new Error(`Wikimedia ha risposto con un errore (${response.status}).`);
+    // errori del servizio alle richieste di dati (POST): al massimo due nuovi tentativi, dopo 3 e 8 secondi
+    if (init.method === "POST" && [500, 502, 504].includes(response.status) && attempt < 2) {
+      await wait(attempt === 0 ? 3000 : 8000, signal);
+      continue;
+    }
+    if (!response.ok) {
+      const detail = (await body.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 200);
+      throw new Error(`Wikimedia ha risposto con un errore (${response.status}) da ${hostOf(url)}${detail ? `: ${detail}` : ""}.`);
+    }
     return new Response(body, { status: response.status, headers: response.headers });
   }
 }
