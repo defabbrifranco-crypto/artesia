@@ -1,4 +1,4 @@
-package app.artesia.diario;
+package app.artesia.diario.b;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
