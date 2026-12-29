@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     static final int PICK = 1;
     static final int CAMERA = 2;
     static final int SAVE = 3;
-    private static final String TAG = "ARTESIA";
+    private static final String TAG = "ARTESIA B";
     private static final long DAY = 24L * 60 * 60 * 1000;
 
     private static WeakReference<MainActivity> current = new WeakReference<MainActivity>(null);
@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setGeolocationEnabled(false);
         // Wikimedia chiede ai programmi di presentarsi; il modello del telefono non serve dirlo
-        settings.setUserAgentString("Mozilla/5.0 (Linux; Android) ARTESIA/" + version()
+        settings.setUserAgentString("Mozilla/5.0 (Linux; Android) ARTESIA-B/" + version()
                 + " (+https://github.com/defabbrifranco-crypto/artesia)");
 
         web.addJavascriptInterface(new Bridge(), "ArtesiaAndroid");
@@ -525,7 +525,7 @@ public class MainActivity extends Activity {
     static boolean catalog(Uri url) {
         String host = url.getHost();
         return "https".equals(url.getScheme())
-                && ("www.wikidata.org".equals(host) || "query.wikidata.org".equals(host)
+                && ("www.wikidata.org".equals(host) || "query.wikidata.org".equals(host) || "query-next.wikidata.org".equals(host)
                         || "commons.wikimedia.org".equals(host) || "upload.wikimedia.org".equals(host));
     }
 
