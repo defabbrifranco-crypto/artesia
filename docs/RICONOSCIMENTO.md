@@ -1,19 +1,23 @@
-# Riconoscimento delle opere (app Android 1.2)
+# Riconoscimento delle opere (app Android 1.3)
 
 Risponde a SEC-06 di [PIANO-SICUREZZA-PRIVACY.md](PIANO-SICUREZZA-PRIVACY.md) e riporta che cosa
-è stato provato. Scritto il 29 dicembre 2026 per la 1.1; aggiornato il 30 dicembre per la 1.2.
+è stato provato. Scritto il 29 dicembre 2026 per la 1.1; aggiornato il 30 dicembre per la 1.2 e
+la 1.3.
 
-**Stato: provato su computer, con servizi imitati. Non ancora provato su un telefono vero né con
-Wikidata e Wikimedia veri.**
+**Stato: la 1.3 è provata solo su computer, con servizi imitati. Su un telefono vero la 1.2 ha
+ricevuto da Wikidata l'elenco delle opere di un museo (927) e si è fermata alle miniature, che
+stanno su `thumb.wikimedia.org` e l'app non lo ammetteva. La 1.3 non è ancora stata provata su un
+telefono.**
 
 ## Come funziona
 
 1. Dalla pagina della visita, «Attiva il riconoscimento»: si cerca il museo per nome e si conferma
    lo scaricamento.
 2. L'app chiede a Wikidata le opere del museo che hanno un'immagine (al massimo 2000, le più note)
-   e ne scarica le miniature da Wikimedia Commons, due alla volta. Se Wikimedia chiede di
-   rallentare, lo schermo lo dice e l'app aspetta; dopo cinque tentativi si ferma senza scartare
-   immagini e lo scaricamento si può riprendere.
+   e ne scarica le miniature da Wikimedia Commons, due alla volta. Le miniature arrivano da
+   `thumb.wikimedia.org`; se una non arriva, l'app la chiede al vecchio indirizzo
+   `upload.wikimedia.org`. Se Wikimedia chiede di rallentare, lo schermo lo dice e l'app aspetta;
+   dopo cinque tentativi si ferma senza scartare immagini e lo scaricamento si può riprendere.
 3. Di ogni miniatura calcola fino a 500 punti caratteristici, di una foto fino a 1000, e cerca
    l'opera con più punti che combaciano secondo una stessa prospettiva.
 4. Propone l'opera con un'affidabilità (alta, media, bassa). Sotto i 10 punti che combaciano dice
@@ -55,14 +59,15 @@ scaricamento», «Cerca opere nuove».
 | `query-next.wikidata.org` | ricerca e scaricamento | codici Wikidata di musei |
 | `query.wikidata.org` | solo se `query-next` non risponde | codici Wikidata di musei |
 | `commons.wikimedia.org` | scaricamento | nomi dei file delle immagini, 50 per volta |
-| `upload.wikimedia.org` | scaricamento | la richiesta di ciascuna miniatura |
+| `thumb.wikimedia.org` | scaricamento | la richiesta di ciascuna miniatura |
+| `upload.wikimedia.org` | solo se `thumb` non dà una miniatura; se qui arriva, anche per le successive | la richiesta della miniatura |
 
 Come qualsiasi sito, Wikimedia vede l'indirizzo IP e l'ora, e il nome con cui l'app si presenta:
-`ARTESIA/1.2 (+https://github.com/defabbrifranco-crypto/artesia)`, che contiene il nome
+`ARTESIA/1.3 (+https://github.com/defabbrifranco-crypto/artesia)`, che contiene il nome
 dell'account GitHub del progetto. La pagina non manda cookie, e nel nome non c'è il modello del
 telefono.
 
-La pagina può collegarsi solo a questi cinque indirizzi (regola nella pagina e controllo in
+La pagina può collegarsi solo a questi sei indirizzi (regola nella pagina e controllo in
 `MainActivity`), solo per chiedere dati e mai per mostrare pagine. Il permesso Internet c'era già
 nella 1.0; l'app non ne chiede altri.
 
@@ -75,17 +80,18 @@ Metodi: `begin(nome)`, `write(dati)`, `finish(share|save|look)`, `recovered()`, 
 `keepAwake(acceso)`. Nuovi nella 1.1: `keepAwake` (schermo acceso durante lo scaricamento) e
 l'azione `look`.
 
-## Prove fatte (versione 1.2)
+## Prove fatte (versione 1.3)
 
 | Che cosa | Come | Esito |
 |---|---|---|
 | Tipi e compilazione | `npm run build` in `mobile/` | superato |
-| Aggiornamento dalla 1.1 con dati e catalogo fallito (errore 500) | pagine delle due APK allo stesso indirizzo interno, servizi imitati | dati identici, catalogo completato |
-| Ripiego sul vecchio indirizzo e rallentamenti | Chrome su computer, servizi imitati | 5 casi su 5 |
+| L'errore visto con la 1.2 (miniature bloccate), poi l'aggiornamento alla 1.3 | pagine delle due APK allo stesso indirizzo interno, servizi imitati | stesso messaggio con la 1.2; con la 1.3 il catalogo si completa (3 controlli su 3) |
+| Aggiornamento dalla 1.1 con dati e catalogo fallito (errore 500) | come sopra | dati identici, catalogo completato (4 controlli su 4) |
+| Ripieghi sui vecchi indirizzi (elenco e miniature) e rallentamenti | Chrome su computer, servizi imitati | 6 casi su 6 |
 | Percorso del riconoscimento, sulle pagine estratte dall'APK | Chrome su computer; Wikidata, Wikimedia e ponte Android imitati | 15 controlli su 15 |
 | Funzioni già presenti | come sopra, sulla compilazione | 15 controlli su 15 |
-| Codice Java | componenti Android imitati | 88 controlli superati |
-| APK | `apksigner`, `aapt` | firma v2 e v3, stesso certificato della 1.1, solo permesso Internet |
+| Codice Java | componenti Android imitati | 91 controlli superati |
+| APK | `apksigner`, `aapt` | firma v2 e v3, stesso certificato della 1.1 e della 1.2, solo permesso Internet |
 
 Gli script di queste prove non sono nel repository.
 
@@ -105,9 +111,11 @@ circa 3 secondi con 1500; un telefono sarà più lento.
 
 ## Non verificato
 
-- Un telefono vero: velocità, memoria, fotocamera, schermo acceso durante lo scaricamento.
-- Wikidata e Wikimedia veri, compreso `query-next`: forma delle risposte, accesso dall'app (CORS), accettazione del nome con cui
-  si presenta, ricerca nei dipartimenti dei musei, quante opere ha ciascun museo.
+- La 1.3 su un telefono vero: velocità, memoria, fotocamera, schermo acceso durante lo
+  scaricamento.
+- Le miniature vere: che `thumb.wikimedia.org` risponda all'app (CORS) e accetti il nome con cui
+  si presenta. Se non lo fa, c'è il ripiego su `upload.wikimedia.org`.
+- La ricerca su Wikidata nei dipartimenti dei musei, e quante opere ha ciascun museo.
 - Che Google Lens compaia fra le app proposte.
 - Il traffico catturato su un telefono (prova di accettazione di SEC-03).
 
@@ -128,7 +136,7 @@ pubblicazione.
 
 ## L'APK consegnato
 
-- Versione 1.2 (`versionCode` 3), Android 7 o più recente.
-- Costruito dal commit `673714995d350c44ee62ac66209ab6e7363a2f41`.
-- SHA-256: `dfcf1ea0d5b6f7ee8bb2c63a130b20b157e3f1896822018fb5952ecfe578a8f8`
+- Versione 1.3 (`versionCode` 4), Android 7 o più recente.
+- Costruito dal commit `f38d61667506335f3fec9e51e8f024a4e5d15826`.
+- SHA-256: `44b7dd481cdf2c52956644e7b66c5d1bb32e298253c73b94ad18325a0e62d4b5`
 - Certificato di firma (SHA-256): `2ae933edb5915d14856ec6173afbafe9f59cb130ad72512fe8ed142c5357e25a`
