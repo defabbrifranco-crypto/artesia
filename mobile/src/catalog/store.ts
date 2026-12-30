@@ -8,7 +8,7 @@ import { formatDate } from "../model";
 import { extractPoints, toGrayImage } from "../recognize/engine";
 import { FEATURES_VERSION } from "../recognize/features";
 import { catalogDb, type Museum, type Work } from "./db";
-import { Busy, imageInfo, listWorks, Offline, onPause, request, type ImageInfo } from "./wikimedia";
+import { Busy, imageInfo, listWorks, Offline, onPause, requestImage, type ImageInfo } from "./wikimedia";
 
 export interface Job {
   qid: string;
@@ -190,7 +190,7 @@ async function download(qid: string, label: string, relist: boolean, signal: Abo
       const image: ImageInfo | undefined = images.get(work.file);
       try {
         if (!image) throw new Error("immagine mancante");
-        const blob = await (await request(image.url, {}, signal)).blob();
+        const blob = await (await requestImage(image.url, signal)).blob();
         // le miniature sono larghe 330 o 500 pixel: si ridimensionano solo quelle altissime
         const gray = await toGrayImage(blob, 800);
         const { width, height } = gray;

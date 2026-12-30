@@ -128,6 +128,32 @@ export async function request(url: string, init: RequestInit = {}, signal?: Abor
   }
 }
 
+/**
+ * Dal 2026 Commons indica le miniature su thumb.wikimedia.org; il vecchio indirizzo (stesso percorso su
+ * upload.wikimedia.org) continua a rispondere. Se uno non va si prova l'altro, e si tiene quello buono.
+ */
+let oldThumbs = false;
+
+export async function requestImage(url: string, signal?: AbortSignal): Promise<Response> {
+  const old = url.replace("//thumb.wikimedia.org/", "//upload.wikimedia.org/");
+  if (old === url) return request(url, {}, signal);
+  const [first, second] = oldThumbs ? [old, url] : [url, old];
+  try {
+    return await request(first, {}, signal);
+  } catch (error) {
+    if (signal?.aborted || error instanceof Busy) throw error;
+    try {
+      const response = await request(second, {}, signal);
+      oldThumbs = second === old;
+      return response;
+    } catch (other) {
+      if (signal?.aborted || other instanceof Busy) throw other;
+      // se uno dei due ha risposto, il guasto è di quell'immagine e non della rete
+      throw error instanceof Offline ? other : error;
+    }
+  }
+}
+
 const api = async (base: string, params: Record<string, string>, signal?: AbortSignal) => {
   // `origin=*`: richiesta anonima da una pagina, senza cookie
   const body = new URLSearchParams({ format: "json", formatversion: "2", ...params });

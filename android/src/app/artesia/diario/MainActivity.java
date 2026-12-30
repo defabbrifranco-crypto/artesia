@@ -526,7 +526,8 @@ public class MainActivity extends Activity {
         String host = url.getHost();
         return "https".equals(url.getScheme())
                 && ("www.wikidata.org".equals(host) || "query.wikidata.org".equals(host) || "query-next.wikidata.org".equals(host)
-                        || "commons.wikimedia.org".equals(host) || "upload.wikimedia.org".equals(host));
+                        || "commons.wikimedia.org".equals(host) || "upload.wikimedia.org".equals(host)
+                        || "thumb.wikimedia.org".equals(host));
     }
 
     /**
