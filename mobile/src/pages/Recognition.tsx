@@ -144,17 +144,24 @@ export function LensButton({ photo }: { photo: string }) {
 }
 
 export function DownloadProgress({ job }: { job: Job }) {
-  return job.phase === "list" ? (
+  return (
     <>
-      <p>Chiedo a Wikidata l'elenco delle opere…</p>
-      <progress />
-    </>
-  ) : (
-    <>
-      <p>
-        Scarico le immagini: {job.done} di {job.total}.
-      </p>
-      <progress value={job.done} max={job.total || 1} />
+      {job.phase === "list" ? (
+        <>
+          <p>Chiedo a Wikidata l'elenco delle opere. Può volerci qualche minuto.</p>
+          <progress />
+        </>
+      ) : (
+        <>
+          <p>
+            Scarico le immagini: {job.done} di {job.total}.
+          </p>
+          <progress value={job.done} max={job.total || 1} />
+        </>
+      )}
+      {job.waiting ? (
+        <p className="hint">Wikimedia chiede di rallentare: riprendo da solo fra {job.waiting} s.</p>
+      ) : null}
     </>
   );
 }

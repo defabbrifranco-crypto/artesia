@@ -29,17 +29,34 @@ export interface ImageInfo {
 }
 
 const WIKIDATA = "https://www.wikidata.org/w/api.php";
-const SPARQL = "https://query.wikidata.org/sparql";
+/** Prima il servizio nuovo; se non risponde si ripiega sul vecchio, che resta acceso fino al 2027. */
+const SPARQL = "https://query-next.wikidata.org/sparql";
+const SPARQL_OLD = "https://query.wikidata.org/sparql";
 const COMMONS = "https://commons.wikimedia.org/w/api.php";
 
 /** Oltre questo numero si tengono le opere più note: sono quelle che si fotografano. */
 export const MAX_WORKS = 2000;
 
+/** `detail` dice quale sito non ha risposto e perché: una rete assente e un blocco della pagina restano indistinguibili. */
 export class Offline extends Error {
-  constructor() {
-    super("Non riesco a collegarmi a Wikimedia: controlla la connessione.");
+  constructor(detail = "") {
+    super("Non riesco a collegarmi a Wikimedia: controlla la connessione." + (detail ? ` (${detail})` : ""));
   }
 }
+
+/** Wikimedia ha continuato a chiedere di aspettare: non è un'immagine guasta, ci si ferma. */
+export class Busy extends Error {
+  constructor() {
+    super("Wikimedia chiede di rallentare: riprova fra qualche minuto.");
+  }
+}
+
+let pauseListener: ((seconds: number) => void) | null = null;
+
+/** Chi scarica un catalogo ascolta le attese, per dirle sullo schermo invece di sembrare fermo. */
+export const onPause = (listener: typeof pauseListener) => {
+  pauseListener = listener;
+};
 
 export const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -54,14 +71,26 @@ export const wait = (ms: number, signal?: AbortSignal) =>
     );
   });
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
 /** Richiesta con tempo massimo, nuovi tentativi e rispetto dell'invito a rallentare. */
 export async function request(url: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     if (signal?.aborted) throw new DOMException("Interrotto", "AbortError");
     const controller = new AbortController();
+    let timedOut = false;
     const stop = () => controller.abort();
     signal?.addEventListener("abort", stop);
-    const timer = setTimeout(stop, 70_000);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, 70_000);
     let response: Response;
     let body: Blob;
     try {
@@ -69,7 +98,9 @@ export async function request(url: string, init: RequestInit = {}, signal?: Abor
       body = await response.blob();
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (attempt >= 2) throw new Offline();
+      if (attempt >= 2) {
+        throw new Offline(`${hostOf(url)}: ${timedOut ? "nessuna risposta in 70 secondi" : "richiesta non riuscita o bloccata"}`);
+      }
       await wait(2000 * (attempt + 1), signal);
       continue;
     } finally {
@@ -77,12 +108,22 @@ export async function request(url: string, init: RequestInit = {}, signal?: Abor
       signal?.removeEventListener("abort", stop);
     }
     if (response.status === 429 || response.status === 503) {
-      if (attempt >= 5) throw new Error("Wikimedia chiede di rallentare: riprova fra qualche minuto.");
+      if (attempt >= 5) throw new Busy();
       const asked = Number(response.headers.get("retry-after"));
-      await wait(1000 * Math.min(120, asked > 0 ? asked : 5 * 2 ** attempt), signal);
+      const seconds = Math.min(120, asked > 0 ? asked : 5 * 2 ** attempt);
+      pauseListener?.(seconds);
+      await wait(1000 * seconds, signal);
       continue;
     }
-    if (!response.ok) throw new Error(`Wikimedia ha risposto con un errore (${response.status}).`);
+    // errori del servizio alle richieste di dati (POST): al massimo due nuovi tentativi, dopo 3 e 8 secondi
+    if (init.method === "POST" && [500, 502, 504].includes(response.status) && attempt < 2) {
+      await wait(attempt === 0 ? 3000 : 8000, signal);
+      continue;
+    }
+    if (!response.ok) {
+      const detail = (await body.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 200);
+      throw new Error(`Wikimedia ha risposto con un errore (${response.status}) da ${hostOf(url)}${detail ? `: ${detail}` : ""}.`);
+    }
     return new Response(body, { status: response.status, headers: response.headers });
   }
 }
@@ -98,10 +139,27 @@ const api = async (base: string, params: Record<string, string>, signal?: AbortS
 
 type Row = Record<string, { value: string } | undefined>;
 
-async function sparql(query: string, signal?: AbortSignal): Promise<Row[]> {
-  const body = new URLSearchParams({ query, format: "json" });
-  const response = await request(SPARQL, { method: "POST", body }, signal);
+async function ask(endpoint: string, query: string, signal?: AbortSignal): Promise<Row[]> {
+  const body = new URLSearchParams({ query });
+  const init = { method: "POST", headers: { Accept: "application/sparql-results+json" }, body };
+  const response = await request(endpoint, init, signal);
   return (await response.json()).results.bindings;
+}
+
+async function sparql(query: string, signal?: AbortSignal): Promise<Row[]> {
+  try {
+    return await ask(SPARQL, query, signal);
+  } catch (first) {
+    if (signal?.aborted) throw first;
+    console.warn("Il servizio nuovo non risponde, provo il vecchio", first);
+    try {
+      return await ask(SPARQL_OLD, query, signal);
+    } catch (second) {
+      if (signal?.aborted) throw second;
+      const why = (error: unknown) => (error instanceof Error ? error.message : String(error));
+      throw new Error(`${why(first)} Provato anche l'indirizzo vecchio: ${why(second)}`);
+    }
+  }
 }
 
 const entity = (value: string | undefined) => /\/entity\/(Q\d+)$/.exec(value ?? "")?.[1] ?? "";

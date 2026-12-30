@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from "vite";
 /** Nell'app compilata la pagina può caricare solo i propri file. In sviluppo servirebbe altro. */
 function contentPolicy(): Plugin {
   // in rete si va solo per il catalogo delle opere; il worker del riconoscimento è nel programma
-  const catalog = ["www.wikidata.org", "query.wikidata.org", "commons.wikimedia.org", "upload.wikimedia.org"];
+  const catalog = ["www.wikidata.org", "query.wikidata.org", "query-next.wikidata.org", "commons.wikimedia.org", "upload.wikimedia.org"];
   const policy =
     "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; " +
     `connect-src 'self' ${catalog.map((host) => `https://${host}`).join(" ")}; worker-src 'self' blob:; ` +

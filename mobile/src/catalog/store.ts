@@ -8,13 +8,15 @@ import { formatDate } from "../model";
 import { extractPoints, toGrayImage } from "../recognize/engine";
 import { FEATURES_VERSION } from "../recognize/features";
 import { catalogDb, type Museum, type Work } from "./db";
-import { imageInfo, listWorks, Offline, request, type ImageInfo } from "./wikimedia";
+import { Busy, imageInfo, listWorks, Offline, onPause, request, type ImageInfo } from "./wikimedia";
 
 export interface Job {
   qid: string;
   phase: "list" | "images";
   done: number;
   total: number;
+  /** secondi di attesa chiesti da Wikimedia; sparisce appena si va avanti */
+  waiting?: number;
 }
 
 export interface Catalogs {
@@ -211,7 +213,8 @@ async function download(qid: string, label: string, relist: boolean, signal: Abo
         failedInARow = 0;
       } catch (error) {
         // senza rete o a memoria piena ci si ferma; un'immagine guasta si salta
-        if (signal.aborted || error instanceof Offline || (error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
+        const stop = error instanceof Offline || error instanceof Busy || (error instanceof DOMException && error.name === "QuotaExceededError");
+        if (signal.aborted || stop) throw error;
         // se non ne arriva più nessuna il guasto è altrove: inutile insistere con le altre
         if (++failedInARow >= 10) throw new Error("Le immagini non si lasciano scaricare. Riprova più tardi.");
         console.warn("Immagine saltata", work.file, error);
@@ -223,7 +226,8 @@ async function download(qid: string, label: string, relist: boolean, signal: Abo
       if (processed % 20 === 0) await update();
     };
     try {
-      await few(batch, 3, one);
+      // due per volta: è quanto Wikimedia chiede per scaricare molte immagini
+      await few(batch, 2, one);
     } finally {
       await update();
     }
@@ -246,6 +250,9 @@ export async function startDownload(card: string, qid: string, label: string, re
     await putMuseum({ qid, label, total: 0, ready: 0, skipped: 0, engine: FEATURES_VERSION, updatedAt: new Date().toISOString() });
   }
   window.ArtesiaAndroid?.keepAwake?.(true);
+  onPause((seconds) => {
+    if (state.job?.qid === qid) emit({ job: { ...state.job, waiting: seconds } });
+  });
 
   const finished = download(qid, label, relist, controller.signal)
     .catch((error) => {
@@ -257,6 +264,7 @@ export async function startDownload(card: string, qid: string, label: string, re
     })
     .finally(() => {
       window.ArtesiaAndroid?.keepAwake?.(false);
+      onPause(null);
       running = null;
       emit({ job: null });
     });
