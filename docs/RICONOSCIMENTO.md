@@ -134,6 +134,11 @@ pubblicazione.
 | SEC-07 | P1 | In parte: il catalogo si elimina del tutto (provato); il resto non è stato riesaminato |
 | SEC-08 | P1 | In parte: impronta qui sotto; dipendenze non controllate per vulnerabilità |
 
+Il 31 dicembre 2026 il proprietario ha approvato la pubblicazione degli APK 1.1, 1.2 e 1.3 nella
+cartella `apk/` del ramo `artesia-1.3`, accettando SEC-01 e SEC-02 ancora aperti. SEC-03 resta
+verificato solo su computer. L'accettazione vale per questa pubblicazione: i punti restano da
+correggere.
+
 ## L'APK consegnato
 
 - Versione 1.3 (`versionCode` 4), Android 7 o più recente.

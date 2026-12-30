@@ -2,7 +2,7 @@
 
 La 1.0 è quella scaricabile dal sito. Tutte le versioni sono firmate con lo stesso certificato e si
 installano sopra la precedente senza perdere i dati. Unico permesso: Internet. Android 7 o più
-recente.
+recente. I file delle versioni 1.1, 1.2 e 1.3 sono nella cartella [apk](../apk/).
 
 ## 1.3 (`versionCode` 4)
 
