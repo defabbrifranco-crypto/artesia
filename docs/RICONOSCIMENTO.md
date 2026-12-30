@@ -1,7 +1,7 @@
-# Riconoscimento delle opere (app Android 1.1)
+# Riconoscimento delle opere (app Android 1.2)
 
 Risponde a SEC-06 di [PIANO-SICUREZZA-PRIVACY.md](PIANO-SICUREZZA-PRIVACY.md) e riporta che cosa
-è stato provato. Scritto il 29 dicembre 2026, sul commit `fad3fcc`.
+è stato provato. Scritto il 29 dicembre 2026 per la 1.1; aggiornato il 30 dicembre per la 1.2.
 
 **Stato: provato su computer, con servizi imitati. Non ancora provato su un telefono vero né con
 Wikidata e Wikimedia veri.**
@@ -11,7 +11,9 @@ Wikidata e Wikimedia veri.**
 1. Dalla pagina della visita, «Attiva il riconoscimento»: si cerca il museo per nome e si conferma
    lo scaricamento.
 2. L'app chiede a Wikidata le opere del museo che hanno un'immagine (al massimo 2000, le più note)
-   e ne scarica le miniature da Wikimedia Commons.
+   e ne scarica le miniature da Wikimedia Commons, due alla volta. Se Wikimedia chiede di
+   rallentare, lo schermo lo dice e l'app aspetta; dopo cinque tentativi si ferma senza scartare
+   immagini e lo scaricamento si può riprendere.
 3. Di ogni miniatura calcola fino a 500 punti caratteristici, di una foto fino a 1000, e cerca
    l'opera con più punti che combaciano secondo una stessa prospettiva.
 4. Propone l'opera con un'affidabilità (alta, media, bassa). Sotto i 10 punti che combaciano dice
@@ -50,16 +52,17 @@ scaricamento», «Cerca opere nuove».
 | Indirizzo | Quando | Che cosa parte |
 |---|---|---|
 | `www.wikidata.org` | ricerca del museo | il nome scritto nel campo e i codici delle voci trovate |
-| `query.wikidata.org` | ricerca e scaricamento | codici Wikidata di musei |
+| `query-next.wikidata.org` | ricerca e scaricamento | codici Wikidata di musei |
+| `query.wikidata.org` | solo se `query-next` non risponde | codici Wikidata di musei |
 | `commons.wikimedia.org` | scaricamento | nomi dei file delle immagini, 50 per volta |
 | `upload.wikimedia.org` | scaricamento | la richiesta di ciascuna miniatura |
 
 Come qualsiasi sito, Wikimedia vede l'indirizzo IP e l'ora, e il nome con cui l'app si presenta:
-`ARTESIA/1.1 (+https://github.com/defabbrifranco-crypto/artesia)`, che contiene il nome
+`ARTESIA/1.2 (+https://github.com/defabbrifranco-crypto/artesia)`, che contiene il nome
 dell'account GitHub del progetto. La pagina non manda cookie, e nel nome non c'è il modello del
 telefono.
 
-La pagina può collegarsi solo a questi quattro indirizzi (regola nella pagina e controllo in
+La pagina può collegarsi solo a questi cinque indirizzi (regola nella pagina e controllo in
 `MainActivity`), solo per chiedere dati e mai per mostrare pagine. Il permesso Internet c'era già
 nella 1.0; l'app non ne chiede altri.
 
@@ -72,15 +75,17 @@ Metodi: `begin(nome)`, `write(dati)`, `finish(share|save|look)`, `recovered()`, 
 `keepAwake(acceso)`. Nuovi nella 1.1: `keepAwake` (schermo acceso durante lo scaricamento) e
 l'azione `look`.
 
-## Prove fatte
+## Prove fatte (versione 1.2)
 
 | Che cosa | Come | Esito |
 |---|---|---|
 | Tipi e compilazione | `npm run build` in `mobile/` | superato |
+| Aggiornamento dalla 1.1 con dati e catalogo fallito (errore 500) | pagine delle due APK allo stesso indirizzo interno, servizi imitati | dati identici, catalogo completato |
+| Ripiego sul vecchio indirizzo e rallentamenti | Chrome su computer, servizi imitati | 5 casi su 5 |
 | Percorso del riconoscimento, sulle pagine estratte dall'APK | Chrome su computer; Wikidata, Wikimedia e ponte Android imitati | 15 controlli su 15 |
 | Funzioni già presenti | come sopra, sulla compilazione | 15 controlli su 15 |
-| Codice Java | componenti Android imitati | 85 controlli superati |
-| APK | `apksigner`, `aapt` | firma v2 e v3, stesso certificato della 1.0, solo permesso Internet |
+| Codice Java | componenti Android imitati | 88 controlli superati |
+| APK | `apksigner`, `aapt` | firma v2 e v3, stesso certificato della 1.1, solo permesso Internet |
 
 Gli script di queste prove non sono nel repository.
 
@@ -101,7 +106,7 @@ circa 3 secondi con 1500; un telefono sarà più lento.
 ## Non verificato
 
 - Un telefono vero: velocità, memoria, fotocamera, schermo acceso durante lo scaricamento.
-- Wikidata e Wikimedia veri: forma delle risposte, accesso dall'app, accettazione del nome con cui
+- Wikidata e Wikimedia veri, compreso `query-next`: forma delle risposte, accesso dall'app (CORS), accettazione del nome con cui
   si presenta, ricerca nei dipartimenti dei musei, quante opere ha ciascun museo.
 - Che Google Lens compaia fra le app proposte.
 - Il traffico catturato su un telefono (prova di accettazione di SEC-03).
@@ -123,7 +128,7 @@ pubblicazione.
 
 ## L'APK consegnato
 
-- Versione 1.1 (`versionCode` 2), Android 7 o più recente.
-- Costruito dal commit `fad3fccd122af8cbeffc02d14b11a3ccafb92a69`.
-- SHA-256: `85b913a982e2a18383b613ea68dd3557ff7e48bad4ca5beb73de059f4fd99acc`
+- Versione 1.2 (`versionCode` 3), Android 7 o più recente.
+- Costruito dal commit `673714995d350c44ee62ac66209ab6e7363a2f41`.
+- SHA-256: `dfcf1ea0d5b6f7ee8bb2c63a130b20b157e3f1896822018fb5952ecfe578a8f8`
 - Certificato di firma (SHA-256): `2ae933edb5915d14856ec6173afbafe9f59cb130ad72512fe8ed142c5357e25a`
