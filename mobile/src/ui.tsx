@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  Component,
   useCallback,
   useEffect,
   useId,
@@ -21,6 +22,37 @@ import {
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { db } from "./db";
 import { nameKey, type Photo } from "./model";
+
+/* ---------- pagina che non si disegna ---------- */
+
+/** Se un dato inatteso blocca una pagina, restano i pulsanti per andare altrove. */
+export class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error(error);
+  }
+  render() {
+    if (!this.state.broken) return this.props.children;
+    return (
+      <main>
+        <p>Questa pagina non si riesce a mostrare. I tuoi dati non sono stati cancellati.</p>
+        <p>
+          <Link className="btn secondary" to="/altro">
+            Vai ad «Altro»
+          </Link>
+        </p>
+        <p>
+          <Link className="btn quiet" to="/opere">
+            Vai alle opere
+          </Link>
+        </p>
+      </main>
+    );
+  }
+}
 
 /* ---------- immagini ---------- */
 

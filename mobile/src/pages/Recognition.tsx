@@ -110,7 +110,7 @@ export function Recognize({ qid, photo, onAccept }: { qid: string; photo: string
         <p>
           {skipped
             ? "Va bene: scrivi tu il titolo."
-            : "Non l'ho riconosciuta. Se è un quadro, inquadralo per intero, di fronte e senza riflessi."}
+            : "Non l'ho riconosciuta. Se è un quadro, inquadralo per intero, al centro e abbastanza grande, di fronte e senza riflessi."}
         </p>
       )}
     </section>

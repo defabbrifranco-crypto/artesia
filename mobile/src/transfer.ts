@@ -21,7 +21,8 @@ import {
   type Visit,
 } from "./model";
 import { getState, photosOf, putCard, putPhoto, putVisit, removeCard, storePhoto } from "./store";
-import { readZip, type ZipEntries } from "./zip";
+import { sound } from "./validate";
+import { MAX_DATA, readZip, tooBig, type ZipEntries } from "./zip";
 
 interface PhotoRecord {
   uid: string;
@@ -171,7 +172,11 @@ export interface Loaded {
   cards: number;
   visits: number;
   photos: number;
+  /** foto che non si leggono, lasciate fuori */
+  unreadable: number;
 }
+
+const damaged = () => new Error("Il file è danneggiato: non ho caricato nulla. Rifai l'archivio e riprova.");
 
 async function parse(file: Blob): Promise<{ archive: Archive; entries: ZipEntries }> {
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
@@ -183,6 +188,7 @@ async function parse(file: Blob): Promise<{ archive: Archive; entries: ZipEntrie
     if (!data) throw new Error("Questo ZIP non è un archivio di ARTESIA. Sul PC usa «Archivio per il telefono».");
     json = new TextDecoder().decode(await data());
   } else {
+    if (file.size > MAX_DATA) throw tooBig();
     json = await file.text();
   }
   let archive: Archive;
@@ -194,6 +200,7 @@ async function parse(file: Blob): Promise<{ archive: Archive; entries: ZipEntrie
   if (archive?.app !== "ARTESIA" || archive.format !== "artesia-export" || archive.format_version !== 1) {
     throw new Error("Il file non è un archivio di ARTESIA, o è di una versione più recente.");
   }
+  if (!sound(archive)) throw damaged();
   return { archive, entries };
 }
 
@@ -393,7 +400,7 @@ async function mergePhoto(
   owner: { entity_uid: string | null; visit_uid: string | null },
   entries: ZipEntries,
   fromPhone: boolean,
-): Promise<boolean> {
+): Promise<"new" | "known" | "unreadable"> {
   const extra = { primary: record.is_primary || undefined, caption: record.caption ?? null };
   const known = getState().photos.get(record.uid);
   if (known) {
@@ -401,11 +408,20 @@ async function mergePhoto(
     if (!fromPhone) {
       await putPhoto({ ...known, ...extra, origin: "pc", entity_uid: owner.entity_uid ?? known.entity_uid });
     }
-    return false;
+    return "known";
   }
   const read = record.file ? entries.get(record.file) : undefined;
-  if (!read) return false;
-  const large = new Blob([await read()], { type: "image/jpeg" });
+  if (!read) return "known";
+  let large: Blob;
+  let thumb: Blob;
+  try {
+    large = new Blob([await read()], { type: "image/jpeg" });
+    thumb = await thumbnail(large);
+  } catch (error) {
+    console.error(error);
+    return "unreadable";
+  }
+  // fuori dal «try»: se manca lo spazio ci si deve fermare e dirlo
   await storePhoto(
     {
       uid: record.uid,
@@ -417,26 +433,44 @@ async function mergePhoto(
       filename: record.original_filename ?? null,
     },
     large,
-    await thumbnail(large),
+    thumb,
   );
-  return true;
+  return "new";
 }
 
-export async function loadArchive(file: Blob, progress: (message: string) => void): Promise<Loaded> {
+export interface Opened {
+  archive: Archive;
+  entries: ZipEntries;
+  cards: number;
+  visits: number;
+  photos: number;
+}
+
+/** Apre e controlla il file senza scrivere nulla. */
+export async function openArchive(file: Blob): Promise<Opened> {
   const { archive, entries } = await parse(file);
+  const owners = [...(archive.entities ?? []), ...(archive.visits ?? [])];
+  return {
+    archive,
+    entries,
+    cards: archive.entities?.length ?? 0,
+    visits: archive.visits?.length ?? 0,
+    photos: owners.reduce((sum, owner) => sum + (owner.photos?.length ?? 0), 0),
+  };
+}
+
+export async function loadArchive({ archive, entries }: Opened, progress: (message: string) => void): Promise<Loaded> {
   const fromPhone = archive.origin === "phone";
   const records = [...(archive.entities ?? [])].sort((a, b) => Number(a.kind === "artwork") - Number(b.kind === "artwork"));
-  const done: Loaded = { cards: 0, visits: 0, photos: 0 };
+  const done: Loaded = { cards: 0, visits: 0, photos: 0, unreadable: 0 };
   const sources = new Map((archive.sources ?? []).map((s) => [s.uid, text(s.title)]));
 
   progress("Carico le schede…");
   for (const record of records) {
-    if (!record.uid || !record.kind || !record.values) continue;
     await mergeCard(record, fromPhone, sources);
     done.cards++;
   }
   for (const record of archive.visits ?? []) {
-    if (!record.uid || !record.visit_date) continue;
     await mergeVisit(record, fromPhone);
     done.visits++;
   }
@@ -446,7 +480,9 @@ export async function loadArchive(file: Blob, progress: (message: string) => voi
   ];
   for (const [i, job] of jobs.entries()) {
     progress(`Carico le foto: ${i + 1} di ${jobs.length}`);
-    if (await mergePhoto(job.p, { entity_uid: job.entity, visit_uid: job.visit }, entries, fromPhone)) done.photos++;
+    const result = await mergePhoto(job.p, { entity_uid: job.entity, visit_uid: job.visit }, entries, fromPhone);
+    if (result === "new") done.photos++;
+    else if (result === "unreadable") done.unreadable++;
   }
   return done;
 }

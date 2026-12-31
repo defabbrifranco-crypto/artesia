@@ -11,6 +11,12 @@ import EngineWorker from "./worker?worker&inline";
 /** lato massimo della foto per il confronto */
 const PHOTO_SIDE = 960;
 
+/**
+ * In sala il quadro può essere piccolo nella foto, e i punti finiscono su pareti e persone.
+ * Se la foto intera non basta, si guarda il centro sempre più da vicino (quota di ogni lato).
+ */
+const VIEWS = [1, 0.6, 0.38];
+
 type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
 
 interface Call {
@@ -53,13 +59,18 @@ function ask<T>(body: WithoutId<Request>, transfer: Transferable[] = [], progres
   });
 }
 
-/** L'immagine in grigio, ridotta se il lato lungo supera `side`. */
-export async function toGrayImage(source: Blob, side: number): Promise<Gray> {
+/**
+ * L'immagine in grigio, ridotta se il lato lungo supera `side`. Con `part` minore di 1 si prende
+ * solo il centro, ritagliato dall'immagine intera: così il quadro conserva più particolari.
+ */
+export async function toGrayImage(source: Blob, side: number, part = 1): Promise<Gray> {
   const bitmap = await createImageBitmap(source);
   try {
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const cutWidth = bitmap.width * part;
+    const cutHeight = bitmap.height * part;
+    const scale = Math.min(1, side / Math.max(cutWidth, cutHeight));
+    const width = Math.max(1, Math.round(cutWidth * scale));
+    const height = Math.max(1, Math.round(cutHeight * scale));
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -68,7 +79,9 @@ export async function toGrayImage(source: Blob, side: number): Promise<Gray> {
     context.imageSmoothingQuality = "high";
     context.fillStyle = "#fff";
     context.fillRect(0, 0, width, height);
-    context.drawImage(bitmap, 0, 0, width, height);
+    const left = (bitmap.width - cutWidth) / 2;
+    const top = (bitmap.height - cutHeight) / 2;
+    context.drawImage(bitmap, left, top, cutWidth, cutHeight, 0, 0, width, height);
     return toGray(context.getImageData(0, 0, width, height).data, width, height);
   } finally {
     bitmap.close();
@@ -111,8 +124,18 @@ let queue: Promise<unknown> = Promise.resolve();
 export function recognize(qid: string, photo: Blob, progress?: (done: number) => void): Promise<Recognition> {
   const run = queue.then(async () => {
     await load(qid);
-    const image = await toGrayImage(photo, PHOTO_SIDE);
-    const matches = await ask<Match[]>({ type: "search", image }, [image.data.buffer], progress);
+    // di ogni opera conta il punteggio migliore fra le viste provate
+    const best = new Map<string, Match>();
+    let matches: Match[] = [];
+    for (const [i, part] of VIEWS.entries()) {
+      const image = await toGrayImage(photo, PHOTO_SIDE, part);
+      const found = await ask<Match[]>({ type: "search", image }, [image.data.buffer], (done) =>
+        progress?.((i + done) / VIEWS.length),
+      );
+      for (const match of found) if (match.score > (best.get(match.id)?.score ?? 0)) best.set(match.id, match);
+      matches = [...best.values()].sort((a, b) => b.score - a.score);
+      if (confidence(matches) === "alta") break;
+    }
     const base = await catalogDb();
     const proposals: Proposal[] = [];
     for (const match of matches.slice(0, 3)) {

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { read, write } from "./prefs";
 import { addPhoto, failures, getState, useStore } from "./store";
-import { closeTopOverlay, Layers, Tabs, toast, working } from "./ui";
+import { closeTopOverlay, Guard, Layers, Tabs, toast, working } from "./ui";
 import { Works, SearchPage } from "./pages/Browse";
 import { CardPage } from "./pages/Card";
 import { CatalogPage } from "./pages/Catalog";
@@ -108,18 +108,20 @@ export function App() {
   return (
     <>
       <div className={tabbed ? "page tabbed" : "page"} key={location.pathname}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/nuova-visita" element={<NewVisit />} />
-          <Route path="/visita/:uid" element={<VisitPage />} />
-          <Route path="/visita/:uid/opera" element={<AddWork />} />
-          <Route path="/visita/:uid/catalogo" element={<CatalogPage />} />
-          <Route path="/scheda/:uid" element={<CardPage />} />
-          <Route path="/opere" element={<Works />} />
-          <Route path="/cerca" element={<SearchPage />} />
-          <Route path="/altro" element={<More />} />
-          <Route path="*" element={<Missing what="Questa pagina non esiste." />} />
-        </Routes>
+        <Guard>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/nuova-visita" element={<NewVisit />} />
+            <Route path="/visita/:uid" element={<VisitPage />} />
+            <Route path="/visita/:uid/opera" element={<AddWork />} />
+            <Route path="/visita/:uid/catalogo" element={<CatalogPage />} />
+            <Route path="/scheda/:uid" element={<CardPage />} />
+            <Route path="/opere" element={<Works />} />
+            <Route path="/cerca" element={<SearchPage />} />
+            <Route path="/altro" element={<More />} />
+            <Route path="*" element={<Missing what="Questa pagina non esiste." />} />
+          </Routes>
+        </Guard>
       </div>
       {tabbed ? <Tabs /> : null}
       <Layers />

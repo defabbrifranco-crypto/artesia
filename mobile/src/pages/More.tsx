@@ -5,7 +5,7 @@ import { removeCatalog, useCatalogs } from "../catalog/store";
 import { now } from "../model";
 import { read, write } from "../prefs";
 import { useStore } from "../store";
-import { loadArchive, outgoing, type Loaded } from "../transfer";
+import { loadArchive, openArchive, outgoing, type Loaded } from "../transfer";
 import { ask, busy, FileButton, toast, working } from "../ui";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -39,7 +39,15 @@ export function More() {
 
   async function load(files: File[]) {
     setLoaded(null);
-    const result = await working("Leggo l'archivio…", () => loadArchive(files[0], busy));
+    const opened = await working("Controllo il file…", () => openArchive(files[0]));
+    if (!opened) return;
+    const yes = await ask({
+      title: "Caricare questo archivio?",
+      message: `Contiene ${count(opened.cards, "scheda", "schede")}, ${count(opened.visits, "visita", "visite")} e ${count(opened.photos, "foto", "foto")}. Si uniscono a ciò che hai sul telefono e possono aggiornare i dati che hai già.`,
+      confirm: "Carica",
+    });
+    if (!yes) return;
+    const result = await working("Carico l'archivio…", () => loadArchive(opened, busy));
     if (result) setLoaded(result);
   }
 
@@ -104,6 +112,9 @@ export function More() {
             <p className="notice">
               Fatto: {count(loaded.cards, "scheda", "schede")}, {count(loaded.visits, "visita", "visite")} e{" "}
               {count(loaded.photos, "foto nuova", "foto nuove")}.
+              {loaded.unreadable
+                ? ` ${count(loaded.unreadable, "foto non si legge ed è rimasta fuori", "foto non si leggono e sono rimaste fuori")}.`
+                : ""}
             </p>
           ) : null}
         </section>
