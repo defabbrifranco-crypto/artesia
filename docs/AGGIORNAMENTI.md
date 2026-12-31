@@ -2,7 +2,42 @@
 
 La 1.0 è quella scaricabile dal sito. Tutte le versioni sono firmate con lo stesso certificato e si
 installano sopra la precedente senza perdere i dati. Unico permesso: Internet. Android 7 o più
-recente. I file delle versioni 1.1, 1.2 e 1.3 sono nella cartella [apk](../apk/).
+recente. I file dalla versione 1.1 in poi sono nella cartella [apk](../apk/).
+
+## 1.4 (`versionCode` 5)
+
+Riconosce i quadri che nella foto sono piccoli e controlla meglio il file del PC.
+
+**Riconoscimento.** Se la foto intera non basta, l'app riprova da sola guardando il centro, due
+volte e sempre più da vicino. Il quadro deve stare più o meno al centro. Nei casi difficili
+l'attesa può arrivare a circa il triplo.
+
+**Caricamento del file del PC.**
+
+- Prima di unire i dati chiede conferma e dice che cosa contiene il file.
+- Il file si controlla prima di scrivere: se è danneggiato, è troppo grande o ripete gli stessi
+  elementi, non viene caricato nulla.
+- Una foto che non si legge viene saltata e segnalata; le altre arrivano.
+- Se un dato inatteso blocca una pagina, compaiono i pulsanti per andare altrove.
+
+**Come aggiornare.** Installa l'APK sopra l'app che hai, senza disinstallarla. Il catalogo già
+scaricato resta.
+
+**Prove.** Fatte su computer, con servizi imitati e con il programma vero del PC. La 1.4 non è
+ancora stata provata su un telefono vero.
+
+**Problemi aperti** (dettagli in [RICONOSCIMENTO.md](RICONOSCIMENTO.md)):
+
+- SEC-01: il collegamento interno fra la pagina e Android non controlla da dove arriva una
+  richiesta. Riesaminato: la pagina carica solo i file dell'app, il rischio pratico pare basso.
+- SEC-02, in parte: il caricamento non è ancora un'operazione unica. Se la memoria del telefono
+  si riempie a metà, ne resta caricata solo una parte.
+- I dati nel telefono non sono cifrati dall'app.
+- Da Android 10 le foto scattate dall'app vengono copiate anche in galleria.
+- Le librerie usate non sono state controllate per vulnerabilità note.
+
+- Commit sorgente: `c91368e426f20d8d8ef7fda037aa99140c7317d4`
+- SHA-256 dell'APK: `67e9c15a028ff6d136a56f35fabda28ea67c37d02a629b19d2aa62ef6741dc8a`
 
 ## 1.3 (`versionCode` 4)
 

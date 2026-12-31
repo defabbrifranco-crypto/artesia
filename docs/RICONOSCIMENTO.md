@@ -1,13 +1,12 @@
-# Riconoscimento delle opere (app Android 1.3)
+# Riconoscimento delle opere (app Android 1.4)
 
 Risponde a SEC-06 di [PIANO-SICUREZZA-PRIVACY.md](PIANO-SICUREZZA-PRIVACY.md) e riporta che cosa
-è stato provato. Scritto il 29 dicembre 2026 per la 1.1; aggiornato il 30 dicembre per la 1.2 e
-la 1.3.
+è stato provato. Scritto il 29 dicembre 2026 per la 1.1; aggiornato il 30 e il 31 dicembre per le
+versioni fino alla 1.4.
 
-**Stato: la 1.3 è provata solo su computer, con servizi imitati. Su un telefono vero la 1.2 ha
-ricevuto da Wikidata l'elenco delle opere di un museo (927) e si è fermata alle miniature, che
-stanno su `thumb.wikimedia.org` e l'app non lo ammetteva. La 1.3 non è ancora stata provata su un
-telefono.**
+**Stato: su un telefono vero la 1.3 ha scaricato un catalogo e ha riconosciuto un quadro da
+un'immagine pulita, ma non da una foto con la gente davanti. La 1.4, che affronta quel caso, è
+provata solo su computer.**
 
 ## Come funziona
 
@@ -19,7 +18,9 @@ telefono.**
    `upload.wikimedia.org`. Se Wikimedia chiede di rallentare, lo schermo lo dice e l'app aspetta;
    dopo cinque tentativi si ferma senza scartare immagini e lo scaricamento si può riprendere.
 3. Di ogni miniatura calcola fino a 500 punti caratteristici, di una foto fino a 1000, e cerca
-   l'opera con più punti che combaciano secondo una stessa prospettiva.
+   l'opera con più punti che combaciano secondo una stessa prospettiva. Se il risultato non è di
+   affidabilità alta, ripete il confronto sul centro della foto (60% e poi 38% di ogni lato) e
+   tiene il punteggio migliore di ogni opera (dalla 1.4).
 4. Propone l'opera con un'affidabilità (alta, media, bassa). Sotto i 10 punti che combaciano dice
    di non averla riconosciuta. Senza «Sì, è questa» nella scheda non scrive niente.
 
@@ -63,7 +64,7 @@ scaricamento», «Cerca opere nuove».
 | `upload.wikimedia.org` | solo se `thumb` non dà una miniatura; se qui arriva, anche per le successive | la richiesta della miniatura |
 
 Come qualsiasi sito, Wikimedia vede l'indirizzo IP e l'ora, e il nome con cui l'app si presenta:
-`ARTESIA/1.3 (+https://github.com/defabbrifranco-crypto/artesia)`, che contiene il nome
+`ARTESIA/1.4 (+https://github.com/defabbrifranco-crypto/artesia)`, che contiene il nome
 dell'account GitHub del progetto. La pagina non manda cookie, e nel nome non c'è il modello del
 telefono.
 
@@ -79,6 +80,21 @@ condivisione di Android: con Google Lens va a Google.
 Metodi: `begin(nome)`, `write(dati)`, `finish(share|save|look)`, `recovered()`, `version()`,
 `keepAwake(acceso)`. Nuovi nella 1.1: `keepAwake` (schermo acceso durante lo scaricamento) e
 l'azione `look`.
+
+## Prove fatte (versione 1.4)
+
+| Che cosa | Come | Esito |
+|---|---|---|
+| Quadro piccolo nella foto, 1.3 contro 1.4 | pagine delle due APK, catalogo finto di 46 opere con il Tondo Doni | la 1.3 ne riconosce 2 su 3, la 1.4 3 su 3; nessuna proposta con il dipinto coperto |
+| Come sopra, motore di confronto | catalogo di 927 immagini; 7 foto col quadro, 11 senza | 7 su 7; nessuna proposta sulle 11 |
+| Caricamento del file del PC | pagine dell'APK; un'esportazione vera del PC e 8 file difettosi | 12 controlli su 12 |
+| Archivi scritti dal telefono e dal PC di prova | pagine dell'APK | 3 su 3 caricati |
+| Riconoscimento, aggiornamento da 1.1 e 1.2, errori di rete | pagine dell'APK, servizi imitati | 28 controlli su 28 |
+| Funzioni già presenti, con il programma vero del PC | sulla compilazione | 15 controlli su 15 |
+| APK | `apksigner`, `aapt` | firma v2 e v3, stesso certificato, solo permesso Internet |
+
+Il codice Java non è cambiato; i suoi controlli non sono stati ripetuti. Le foto col quadro
+piccolo sono elaborate al computer a partire da una sola foto, non scattate in sala.
 
 ## Prove fatte (versione 1.3)
 
@@ -111,8 +127,8 @@ circa 3 secondi con 1500; un telefono sarà più lento.
 
 ## Non verificato
 
-- La 1.3 su un telefono vero: velocità, memoria, fotocamera, schermo acceso durante lo
-  scaricamento.
+- La 1.4 su un telefono vero: velocità (i ritagli allungano l'attesa nei casi difficili), memoria,
+  finestra di conferma e caricamento del file del PC.
 - Le miniature vere: che `thumb.wikimedia.org` risponda all'app (CORS) e accetti il nome con cui
   si presenta. Se non lo fa, c'è il ripiego su `upload.wikimedia.org`.
 - La ricerca su Wikidata nei dipartimenti dei musei, e quante opere ha ciascun museo.
@@ -127,7 +143,7 @@ pubblicazione.
 | ID | Priorità | Stato |
 |---|---|---|
 | SEC-01 | P0 | Non corretto: il ponte usa ancora `addJavascriptInterface`, senza controllo dell'origine. La pagina carica solo i file dell'APK e vieta riquadri di altri siti (non provato su telefono) |
-| SEC-02 | P0 | Non riesaminata l'importazione degli archivi ZIP |
+| SEC-02 | P0 | In parte, dalla 1.4: tipi, grandezze e ripetizioni controllati prima di scrivere, conferma prima di unire, foto illeggibili saltate. Manca l'operazione unica: se la memoria si riempie a metà, ne resta una parte |
 | SEC-03 | P0 | Destinazioni dichiarate qui sopra e osservate su computer; non su telefono |
 | SEC-04 | P1 | Non affrontato: i dati nel telefono non sono cifrati dall'app |
 | SEC-05 | P1 | Non affrontato: da Android 10 le foto scattate dall'app sono copiate da sole anche in galleria (`MainActivity.keepInGallery`) |
@@ -139,9 +155,12 @@ cartella `apk/` del ramo `artesia-1.3`, accettando SEC-01 e SEC-02 ancora aperti
 verificato solo su computer. L'accettazione vale per questa pubblicazione: i punti restano da
 correggere.
 
+Il 31 dicembre 2026 il proprietario ha poi chiesto di pubblicare su GitHub ogni aggiornamento con
+la sua nota, al termine del lavoro.
+
 ## L'APK consegnato
 
-- Versione 1.3 (`versionCode` 4), Android 7 o più recente.
-- Costruito dal commit `f38d61667506335f3fec9e51e8f024a4e5d15826`.
-- SHA-256: `44b7dd481cdf2c52956644e7b66c5d1bb32e298253c73b94ad18325a0e62d4b5`
+- Versione 1.4 (`versionCode` 5), Android 7 o più recente.
+- Costruito dal commit `c91368e426f20d8d8ef7fda037aa99140c7317d4`.
+- SHA-256: `67e9c15a028ff6d136a56f35fabda28ea67c37d02a629b19d2aa62ef6741dc8a`
 - Certificato di firma (SHA-256): `2ae933edb5915d14856ec6173afbafe9f59cb130ad72512fe8ed142c5357e25a`

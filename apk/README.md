@@ -1,12 +1,13 @@
 # APK dell'app Android ARTESIA
 
-**Installa `ARTESIA-1.3.apk`.** Con la 1.1 e la 1.2 le immagini delle opere non si scaricano.
+**Installa `ARTESIA-1.4.apk`.** È l'ultima versione.
 
 | File | Stato |
 |---|---|
-| [ARTESIA-1.3.apk](ARTESIA-1.3.apk) | da usare; provata solo su computer |
-| [ARTESIA-1.2.apk](ARTESIA-1.2.apk) | superata dalla 1.3 |
-| [ARTESIA-1.1.apk](ARTESIA-1.1.apk) | superata dalla 1.3 |
+| [ARTESIA-1.4.apk](ARTESIA-1.4.apk) | da usare; provata solo su computer |
+| [ARTESIA-1.3.apk](ARTESIA-1.3.apk) | superata dalla 1.4 |
+| [ARTESIA-1.2.apk](ARTESIA-1.2.apk) | superata: le immagini delle opere non si scaricano |
+| [ARTESIA-1.1.apk](ARTESIA-1.1.apk) | superata: le immagini delle opere non si scaricano |
 
 Si installa sopra la versione che hai, senza disinstallarla: i dati restano.
 
